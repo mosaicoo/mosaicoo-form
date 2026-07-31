@@ -1,0 +1,24 @@
+{
+  "name": "mosaicoo-form-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Mosaicoo Form — framework-agnostic form engine: build, validate and render dynamic forms at runtime",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:core": "npm run test -w @mosaicoo/form-core",
+    "build:core": "npm run build -w @mosaicoo/form-core"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
