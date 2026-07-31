@@ -45,3 +45,4 @@ export {
   type ImportResult,
   type ImportWarning,
 } from './interop/importer';
+export { createLegacyImporter, LegacyImporter } from './interop/legacy/legacy-importer';
