@@ -1,4 +1,4 @@
-import type { InputField, ValidatorSpec } from '../schema/types';
+import type { InputField, ValidatorSpec } from '../schema/types.js';
 
 /** A single validation failure for a field. */
 export interface FieldError {

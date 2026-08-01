@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { ContainerField, InputField, StaticField } from '../../schema/types';
-import { importForm } from '../importer';
-import { createFormEngine } from '../../state/engine';
-import { createLegacyImporter } from './legacy-importer';
+import type { ContainerField, InputField, StaticField } from '../../schema/types.js';
+import { importForm } from '../importer.js';
+import { createFormEngine } from '../../state/engine.js';
+import { createLegacyImporter } from './legacy-importer.js';
 
 /** Representative legacy definition covering the common component families. */
 const LEGACY_FIXTURE = {
@@ -211,6 +211,80 @@ describe('LegacyImporter', () => {
   it('imports wizard display and default clearOnHide', () => {
     const { schema } = importer.import({ display: 'wizard', components: [] });
     expect(schema.settings).toEqual({ display: 'wizard', clearOnHide: true });
+  });
+
+  it('imports datagrid/editgrid as array containers', () => {
+    const { schema } = importer.import({
+      components: [
+        {
+          type: 'datagrid',
+          key: 'phones',
+          label: 'Phones',
+          defaultValue: [{ number: '123' }],
+          components: [
+            { type: 'textfield', key: 'number', label: 'Number', input: true, validate: { required: true } },
+          ],
+          input: true,
+        },
+        {
+          type: 'editgrid',
+          key: 'addresses',
+          components: [{ type: 'textfield', key: 'street', input: true }],
+          input: true,
+        },
+      ],
+    });
+    const grid = schema.fields[0] as ContainerField;
+    expect(grid).toMatchObject({
+      kind: 'container',
+      type: 'datagrid',
+      dataScope: 'array',
+      defaultRows: [{ number: '123' }],
+    });
+    expect(grid.children[0]).toMatchObject({ kind: 'input', key: 'number' });
+    expect((schema.fields[1] as ContainerField).dataScope).toBe('array');
+
+    // engine round-trip: default row + row validation
+    const engine = createFormEngine(schema);
+    expect(engine.getValue('phones')).toEqual([{ number: '123' }]);
+    engine.addRow('phones');
+    const errors = engine.validate();
+    expect(errors).toContainEqual(
+      expect.objectContaining({ path: 'phones.1.number', rule: 'required' }),
+    );
+  });
+
+  it('imports tabs as layout containers with one panel per tab', () => {
+    const { schema } = importer.import({
+      components: [
+        {
+          type: 'tabs',
+          key: 'sections',
+          components: [
+            { label: 'General', key: 'general', components: [{ type: 'textfield', key: 'a', input: true }] },
+            { label: 'Details', key: 'details', components: [{ type: 'textfield', key: 'b', input: true }] },
+          ],
+          input: false,
+        },
+      ],
+    });
+    const tabs = schema.fields[0] as ContainerField;
+    expect(tabs).toMatchObject({ kind: 'container', type: 'tabs', dataScope: 'inherit' });
+    expect(tabs.children.map((t) => t.label)).toEqual(['General', 'Details']);
+    const general = tabs.children[0] as ContainerField;
+    expect(general.children[0]).toMatchObject({ kind: 'input', key: 'a' });
+  });
+
+  it('imports file uploads as array-valued inputs', () => {
+    const { schema, warnings } = importer.import({
+      components: [{ type: 'file', key: 'docs', label: 'Documents', input: true }],
+    });
+    expect(schema.fields[0]).toMatchObject({
+      kind: 'input',
+      type: 'file',
+      dataType: 'array',
+    });
+    expect(warnings).toEqual([]);
   });
 
   it('produces a schema the engine can run end-to-end', () => {

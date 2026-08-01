@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FormSchema } from '../schema/types';
-import { createFormEngine } from './engine';
+import type { FormSchema } from '../schema/types.js';
+import { createFormEngine } from './engine.js';
 
 const schema: FormSchema = {
   version: 1,
@@ -137,6 +137,69 @@ describe('FormEngine', () => {
     expect(events).toEqual(['value-change', 'touched', 'validation', 'reset']);
     expect(engine.getValue('firstName')).toBe('Ada');
     expect(engine.isDirty()).toBe(false);
+  });
+
+  it('handles array containers: rows, defaults, validation and removal', () => {
+    const gridSchema: FormSchema = {
+      version: 1,
+      fields: [
+        {
+          kind: 'container',
+          key: 'contacts',
+          type: 'datagrid',
+          dataScope: 'array',
+          children: [
+            {
+              kind: 'input',
+              key: 'name',
+              type: 'text',
+              label: 'Name',
+              dataType: 'string',
+              defaultValue: 'N/A',
+              validators: [{ type: 'required' }, { type: 'minLength', value: 3 }],
+            },
+          ],
+        },
+      ],
+    };
+    const engine = createFormEngine(gridSchema);
+
+    // starts with one empty row; template default is applied on addRow
+    expect(engine.getValue('contacts')).toEqual([{}]);
+    engine.addRow('contacts');
+    expect(engine.getValue('contacts.1.name')).toBe('N/A');
+
+    engine.setValue('contacts.0.name', 'Jo');
+    const errors = engine.validate();
+    expect(errors.map((e) => `${e.path}:${e.rule}`)).toEqual(['contacts.0.name:minLength']);
+
+    // fixing via concrete-path validation clears the row error
+    engine.setValue('contacts.0.name', 'John');
+    expect(engine.getFieldErrors('contacts.0.name')).toEqual([]);
+
+    engine.removeRow('contacts', 1);
+    expect(engine.getValue('contacts')).toEqual([{ name: 'John' }]);
+    expect(engine.validate()).toEqual([]);
+  });
+
+  it('seeds defaultRows for array containers', () => {
+    const gridSchema: FormSchema = {
+      version: 1,
+      fields: [
+        {
+          kind: 'container',
+          key: 'items',
+          type: 'datagrid',
+          dataScope: 'array',
+          defaultRows: [{ sku: 'A-1' }, { sku: 'B-2' }],
+          children: [
+            { kind: 'input', key: 'sku', type: 'text', dataType: 'string' },
+          ],
+        },
+      ],
+    };
+    const engine = createFormEngine(gridSchema);
+    expect(engine.getValue('items')).toEqual([{ sku: 'A-1' }, { sku: 'B-2' }]);
   });
 
   it('resolves default messages with label placeholders', () => {

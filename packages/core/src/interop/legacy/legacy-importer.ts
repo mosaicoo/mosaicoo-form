@@ -7,9 +7,9 @@ import type {
   InputField,
   StaticField,
   ValidatorSpec,
-} from '../../schema/types';
-import type { FormImporter, ImportResult, ImportWarning } from '../importer';
-import { ImportError } from '../importer';
+} from '../../schema/types.js';
+import type { FormImporter, ImportResult, ImportWarning } from '../importer.js';
+import { ImportError } from '../importer.js';
 
 /**
  * Importer for the "legacy" JSON form definitions currently stored by the
@@ -85,6 +85,7 @@ const INPUT_TYPE_MAP: Record<string, { type: string; dataType: InputField['dataT
   time: { type: 'time', dataType: 'string' },
   hidden: { type: 'hidden', dataType: 'string' },
   tags: { type: 'tags', dataType: 'array' },
+  file: { type: 'file', dataType: 'array' },
 };
 
 const LAYOUT_CONTAINERS = new Set(['panel', 'fieldset', 'well']);
@@ -235,6 +236,40 @@ export class LegacyImporter implements FormImporter {
         type: 'group',
         dataScope: 'nested',
         children: this.convertList(component.components ?? [], warnings, seenKeys),
+      });
+    }
+    if (type === 'datagrid' || type === 'editgrid') {
+      // Row template keys live in their own scope — dedupe locally.
+      const rowKeys = new Set<string>();
+      const node = this.withCommon<ContainerField>(component, warnings, {
+        kind: 'container',
+        key,
+        type: 'datagrid',
+        dataScope: 'array',
+        children: this.convertList(component.components ?? [], warnings, rowKeys),
+      });
+      if (Array.isArray(component.defaultValue) && component.defaultValue.length > 0) {
+        node.defaultRows = component.defaultValue as Array<Record<string, unknown>>;
+      }
+      return node;
+    }
+    if (type === 'tabs') {
+      const tabs =
+        (component as unknown as { components?: Array<LegacyComponent & { components?: LegacyComponent[] }> })
+          .components ?? [];
+      return this.withCommon<ContainerField>(component, warnings, {
+        kind: 'container',
+        key,
+        type: 'tabs',
+        dataScope: 'inherit',
+        children: tabs.map((tab, i) => ({
+          kind: 'container' as const,
+          key: tab.key || `${key}-tab-${i + 1}`,
+          type: 'panel',
+          dataScope: 'inherit' as const,
+          ...(tab.label ? { label: tab.label } : {}),
+          children: this.convertList(tab.components ?? [], warnings, seenKeys),
+        })),
       });
     }
 

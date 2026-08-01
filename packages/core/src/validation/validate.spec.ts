@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { InputField } from '../schema/types';
-import { isEmptyValue, validateFieldValue } from './validate';
+import type { InputField } from '../schema/types.js';
+import { isEmptyValue, validateFieldValue } from './validate.js';
 
 function field(partial: Partial<InputField>): InputField {
   return {

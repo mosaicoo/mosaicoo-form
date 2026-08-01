@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FormSchema } from './types';
-import { collectInputs, findByPath } from './walk';
+import type { FormSchema } from './types.js';
+import { collectInputs, findByPath } from './walk.js';
 
 const schema: FormSchema = {
   version: 1,

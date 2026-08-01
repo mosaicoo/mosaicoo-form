@@ -1,4 +1,4 @@
-import type { FormSchema } from '../schema/types';
+import type { FormSchema } from '../schema/types.js';
 
 /**
  * Importers convert form definitions from other ecosystems into the

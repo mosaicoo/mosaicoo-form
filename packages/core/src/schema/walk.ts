@@ -1,6 +1,10 @@
-import type { FieldNode, FormSchema, InputField } from './types';
+import type { FieldNode, FormSchema, InputField } from './types.js';
 
-/** A node paired with its data path (dot notation, group scopes applied). */
+/**
+ * A node paired with its data path (dot notation, group scopes applied).
+ * Inside `array` containers, paths carry a `*` segment per array level
+ * (`grid.*.name`) — a *pattern* to be expanded against the runtime data.
+ */
 export interface WalkEntry {
   node: FieldNode;
   /** Data path of the node. For layout containers, the path of their scope. */
@@ -30,9 +34,18 @@ function* walkNodes(
     if (node.kind === 'input') {
       yield { node, path: joinPath(scope, node.key), parents };
     } else if (node.kind === 'container') {
+      const ownPath = joinPath(scope, node.key);
       const childScope =
-        node.dataScope === 'nested' ? joinPath(scope, node.key) : scope;
-      yield { node, path: childScope, parents };
+        node.dataScope === 'nested'
+          ? ownPath
+          : node.dataScope === 'array'
+            ? `${ownPath}.*`
+            : scope;
+      yield {
+        node,
+        path: node.dataScope === 'inherit' ? scope : ownPath,
+        parents,
+      };
       yield* walkNodes(node.children, childScope, [...parents, node]);
     } else {
       yield { node, path: scope, parents };

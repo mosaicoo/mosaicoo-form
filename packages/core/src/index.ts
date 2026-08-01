@@ -12,8 +12,8 @@ export type {
   InputField,
   StaticField,
   ValidatorSpec,
-} from './schema/types';
-export { collectInputs, findByPath, walkSchema, type WalkEntry } from './schema/walk';
+} from './schema/types.js';
+export { collectInputs, findByPath, walkSchema, type WalkEntry } from './schema/walk.js';
 
 // Engine
 export {
@@ -23,7 +23,7 @@ export {
   type EngineEvent,
   type EngineOptions,
   type SubmitResult,
-} from './state/engine';
+} from './state/engine.js';
 
 // Validation
 export {
@@ -34,7 +34,7 @@ export {
   type FieldError,
   type MessageResolver,
   type ValidatorRegistry,
-} from './validation/validate';
+} from './validation/validate.js';
 
 // Interop
 export {
@@ -44,5 +44,5 @@ export {
   type FormImporter,
   type ImportResult,
   type ImportWarning,
-} from './interop/importer';
-export { createLegacyImporter, LegacyImporter } from './interop/legacy/legacy-importer';
+} from './interop/importer.js';
+export { createLegacyImporter, LegacyImporter } from './interop/legacy/legacy-importer.js';

@@ -93,12 +93,15 @@ export interface InputField extends BaseField {
  * Layout containers (`panel`, `fieldset`, `columns`…) do not affect the data
  * shape: children write to the same data scope as the container itself.
  * Setting `dataScope: 'nested'` (type `group`) nests children values under
- * this node's `key`.
+ * this node's `key`; `dataScope: 'array'` (type `datagrid`) collects an
+ * array of rows, `children` acting as the row template.
  */
 export interface ContainerField extends BaseField {
   kind: 'container';
-  dataScope: 'inherit' | 'nested';
+  dataScope: 'inherit' | 'nested' | 'array';
   children: FieldNode[];
+  /** Initial rows for `array` containers (defaults to one empty row). */
+  defaultRows?: Array<Record<string, unknown>>;
   /**
    * Optional column layout: indexes into `children` per column with a
    * relative width (out of 12). When present, renderers lay children out in

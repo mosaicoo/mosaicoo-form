@@ -1,13 +1,13 @@
-import type { Condition, FieldNode, FormSchema, InputField } from '../schema/types';
-import { collectInputs, walkSchema } from '../schema/walk';
-import { cloneDeep } from '../util/clone';
+import type { Condition, FieldNode, FormSchema, InputField } from '../schema/types.js';
+import { collectInputs, walkSchema } from '../schema/walk.js';
+import { cloneDeep } from '../util/clone.js';
 import {
   defaultMessageResolver,
   validateFieldValue,
   type FieldError,
   type MessageResolver,
   type ValidatorRegistry,
-} from '../validation/validate';
+} from '../validation/validate.js';
 
 /** Events emitted by the engine to keep rendering layers in sync. */
 export type EngineEvent =
@@ -76,6 +76,32 @@ export class FormEngine {
     }
   }
 
+  /**
+   * Appends a row to an `array` container. Without a seed, the row is built
+   * from the template children's default values.
+   */
+  addRow(path: string, seed?: Record<string, unknown>): void {
+    const row = seed ? cloneDeep(seed) : this.buildRowDefaults(path);
+    const current = readPath(this.data, path);
+    if (Array.isArray(current)) {
+      current.push(row);
+    } else {
+      writePath(this.data, path, [row]);
+    }
+    this.dirtyPaths.add(path);
+    this.emit({ type: 'value-change', path, value: readPath(this.data, path) });
+  }
+
+  removeRow(path: string, index: number): void {
+    const current = readPath(this.data, path);
+    if (!Array.isArray(current) || index < 0 || index >= current.length) return;
+    current.splice(index, 1);
+    this.dirtyPaths.add(path);
+    // Drop errors bound to the removed row; a full validate() re-indexes.
+    this.errors = this.errors.filter((e) => !e.path.startsWith(`${path}.`));
+    this.emit({ type: 'value-change', path, value: readPath(this.data, path) });
+  }
+
   reset(data?: Record<string, unknown>): void {
     this.data = data ? this.buildInitialData(data) : cloneDeep(this.initialData);
     this.touchedPaths.clear();
@@ -108,10 +134,11 @@ export class FormEngine {
    * condition matches, and every ancestor container is visible too.
    */
   isVisible(nodeKeyOrPath: string): boolean {
+    const pattern = toPattern(nodeKeyOrPath);
     for (const entry of walkSchema(this.schema)) {
       const matches =
         entry.node.kind === 'input'
-          ? entry.path === nodeKeyOrPath
+          ? entry.path === nodeKeyOrPath || entry.path === pattern
           : entry.node.key === nodeKeyOrPath;
       if (!matches) continue;
       return (
@@ -138,21 +165,24 @@ export class FormEngine {
     return this.errors.filter((e) => e.path === path);
   }
 
-  /** Validates every visible input field. Returns the full error list. */
+  /** Validates every visible input field (array rows included). */
   validate(): FieldError[] {
     const next: FieldError[] = [];
     for (const { node, path, parents } of collectInputs(this.schema)) {
       if (!this.isInputVisible(node, parents)) continue;
-      next.push(...this.runFieldValidators(node, path));
+      for (const concrete of this.expandPattern(path)) {
+        next.push(...this.runFieldValidators(node, concrete));
+      }
     }
     this.errors = next;
     this.emit({ type: 'validation', errors: [...next] });
     return [...next];
   }
 
-  /** Re-validates one field, patching the error list in place. */
+  /** Re-validates one field (concrete row paths accepted), patching in place. */
   validateField(path: string): FieldError[] {
-    const entry = collectInputs(this.schema).find((e) => e.path === path);
+    const pattern = toPattern(path);
+    const entry = collectInputs(this.schema).find((e) => e.path === pattern);
     if (!entry) return [];
     const fieldErrors = this.isInputVisible(entry.node, entry.parents)
       ? this.runFieldValidators(entry.node, path)
@@ -171,7 +201,8 @@ export class FormEngine {
     const data = this.getData();
     if (this.schema.settings?.clearOnHide) {
       for (const { node, path, parents } of collectInputs(this.schema)) {
-        if (!this.isInputVisible(node, parents)) deletePath(data, path);
+        if (this.isInputVisible(node, parents)) continue;
+        for (const concrete of this.expandPattern(path)) deletePath(data, concrete);
       }
     }
     return { ok: errors.length === 0, data, errors };
@@ -203,14 +234,70 @@ export class FormEngine {
 
   private buildInitialData(seed?: Record<string, unknown>): Record<string, unknown> {
     const data: Record<string, unknown> = {};
-    for (const { node, path } of collectInputs(this.schema)) {
-      if (node.defaultValue !== undefined) {
-        writePath(data, path, cloneDeep(node.defaultValue));
+    for (const entry of walkSchema(this.schema)) {
+      if (entry.path.includes('*')) continue; // row defaults are applied per row
+      if (entry.node.kind === 'input' && entry.node.defaultValue !== undefined) {
+        writePath(data, entry.path, cloneDeep(entry.node.defaultValue));
+      } else if (entry.node.kind === 'container' && entry.node.dataScope === 'array') {
+        writePath(data, entry.path, cloneDeep(entry.node.defaultRows ?? [{}]));
       }
     }
     if (seed) mergeDeep(data, cloneDeep(seed));
     return data;
   }
+
+  /** Default row for an `array` container, from its template children. */
+  private buildRowDefaults(path: string): Record<string, unknown> {
+    const row: Record<string, unknown> = {};
+    for (const entry of walkSchema(this.schema)) {
+      if (
+        entry.node.kind !== 'container' ||
+        entry.node.dataScope !== 'array' ||
+        entry.path !== toPattern(path)
+      ) {
+        continue;
+      }
+      const template: FormSchema = { version: 1, fields: entry.node.children };
+      for (const child of collectInputs(template)) {
+        if (child.path.includes('*')) continue;
+        if (child.node.defaultValue !== undefined) {
+          writePath(row, child.path, cloneDeep(child.node.defaultValue));
+        }
+      }
+      break;
+    }
+    return row;
+  }
+
+  /** Expands `*` segments of a path pattern against the current data. */
+  private expandPattern(pattern: string): string[] {
+    if (!pattern.includes('*')) return [pattern];
+    let paths: string[] = [''];
+    for (const part of pattern.split('.')) {
+      if (part === '*') {
+        const next: string[] = [];
+        for (const prefix of paths) {
+          const value = readPath(this.data, prefix);
+          const length = Array.isArray(value) ? value.length : 0;
+          for (let i = 0; i < length; i++) {
+            next.push(prefix ? `${prefix}.${i}` : String(i));
+          }
+        }
+        paths = next;
+      } else {
+        paths = paths.map((prefix) => (prefix ? `${prefix}.${part}` : part));
+      }
+    }
+    return paths;
+  }
+}
+
+/** Replaces numeric path segments with `*` to match template patterns. */
+function toPattern(path: string): string {
+  return path
+    .split('.')
+    .map((part) => (/^\d+$/.test(part) ? '*' : part))
+    .join('.');
 }
 
 export function createFormEngine(
@@ -263,12 +350,13 @@ function readPath(data: Record<string, unknown>, path: string): unknown {
 
 function writePath(data: Record<string, unknown>, path: string, value: unknown): void {
   const parts = path.split('.');
-  let cursor = data;
+  let cursor: Record<string, unknown> = data;
   for (let i = 0; i < parts.length - 1; i++) {
     const part = parts[i]!;
     const next = cursor[part];
-    if (next === null || typeof next !== 'object' || Array.isArray(next)) {
-      cursor[part] = {};
+    if (next === null || typeof next !== 'object') {
+      // Create an array when the next segment is a row index.
+      cursor[part] = /^\d+$/.test(parts[i + 1]!) ? [] : {};
     }
     cursor = cursor[part] as Record<string, unknown>;
   }
