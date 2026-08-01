@@ -42,7 +42,7 @@ import { FormNodeComponent, type FormMode } from './form-node.component.js';
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   imports: [FormNodeComponent],
-  styleUrls: ['./form-theme.css'],
+  styleUrls: ['./form-shell.css'],
   template: `
     @if (engine(); as engine) {
       <form class="mform-root" novalidate (submit)="onSubmit($event)">
@@ -87,8 +87,8 @@ import { FormNodeComponent, type FormMode } from './form-node.component.js';
               </button>
             }
             @if (currentStep() < steps().length - 1) {
-              <button type="button" class="mform-btn" (click)="nextStep()">
-                {{ labels().next }}
+              <button type="button" class="mform-btn" [disabled]="submitting()" (click)="nextStep()">
+                {{ submitting() ? '…' : labels().next }}
               </button>
             } @else if (mode() === 'edit') {
               <button type="submit" class="mform-btn" [disabled]="submitting()">
@@ -248,18 +248,27 @@ export class FormRendererComponent {
     this.currentStep.update((step) => Math.max(0, step - 1));
   }
 
-  nextStep(): void {
+  /**
+   * Advances only when the step is valid INCLUDING async rules, so a
+   * server-side check can still block the transition.
+   */
+  async nextStep(): Promise<void> {
     const engine = this.engine();
     const step = this.steps()[this.currentStep()];
-    if (!engine || !step) return;
-    const errors = engine.validateContainer(step.key);
-    if (errors.length > 0) {
-      this.errorSummary.set(errors);
-      this.focusFirstError(errors);
-      return;
+    if (!engine || !step || this.submitting()) return;
+    this.submitting.set(true);
+    try {
+      const errors = await engine.validateContainerAsync(step.key);
+      if (errors.length > 0) {
+        this.errorSummary.set(errors);
+        this.focusFirstError(errors);
+        return;
+      }
+      this.errorSummary.set([]);
+      this.currentStep.update((index) => Math.min(this.steps().length - 1, index + 1));
+    } finally {
+      this.submitting.set(false);
     }
-    this.errorSummary.set([]);
-    this.currentStep.update((index) => Math.min(this.steps().length - 1, index + 1));
   }
 
   // -- submission -----------------------------------------------------------

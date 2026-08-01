@@ -122,6 +122,23 @@ export interface FormatSpec {
    */
   mask?: string;
   keepMask?: boolean;
+  /**
+   * Display formatting for numeric fields (currency, percent, decimals).
+   * Renderers show the formatted text while the control is idle and the raw
+   * number while it is focused — the STORED value is always the number.
+   */
+  number?: NumberFormatSpec;
+}
+
+/** Locale-aware number/currency presentation (maps to `Intl.NumberFormat`). */
+export interface NumberFormatSpec {
+  /** BCP 47 tag, e.g. `pt-BR`. Defaults to the runtime locale. */
+  locale?: string;
+  style?: 'decimal' | 'currency' | 'percent';
+  /** ISO 4217 code, required by `style: 'currency'` (e.g. `BRL`). */
+  currency?: string;
+  minimumFractionDigits?: number;
+  maximumFractionDigits?: number;
 }
 
 /** Members shared by every node in the tree. */

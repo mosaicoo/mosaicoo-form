@@ -316,6 +316,43 @@
   text-align: center;
 }
 
+/* -- drag and drop ---------------------------------------------------------- */
+
+.dz-dropzone {
+  height: 4px;
+  border-radius: 999px;
+  transition: height 100ms, background 100ms;
+}
+
+.dz-canvas.is-dragging .dz-dropzone {
+  height: 14px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--mform-border, #d9d5e6) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.dz-canvas.is-dragging .dz-dropzone.is-over {
+  height: 22px;
+  background: var(--mform-primary, #6d4bd0);
+}
+
+.dz-palette-row { display: flex; align-items: center; gap: 2px; }
+.dz-palette-row .dz-palette-item { flex: 1; cursor: grab; }
+
+.dz-block-remove {
+  border: none;
+  background: none;
+  color: var(--mform-muted, #6b6580);
+  cursor: pointer;
+  font-size: 11px;
+  padding: 2px 4px;
+  opacity: 0;
+}
+
+.dz-palette-row:hover .dz-block-remove { opacity: 1; }
+
 .dz-node {
   position: relative;
   border: 1px solid transparent;

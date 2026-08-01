@@ -274,6 +274,104 @@ describe('FormRendererComponent', () => {
     expect((fixture.componentInstance.engine()?.getValue('fotos') as unknown[]).length).toBe(1);
   });
 
+  it('formats numbers by locale while idle and stores the raw number', async () => {
+    const money: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'input', key: 'valor', type: 'currency', label: 'Valor', dataType: 'number',
+        format: { number: { locale: 'pt-BR', style: 'currency', currency: 'BRL' } },
+        defaultValue: 1234.5,
+      }],
+    };
+    const fixture = create(money);
+    await settle(fixture);
+    const input = fixture.nativeElement.querySelector('input#mform-valor') as HTMLInputElement;
+    expect(input.type).toBe('text'); // a number input would reject "R$"
+    expect(input.value).toContain('1.234,50');
+
+    input.dispatchEvent(new Event('focus'));
+    await settle(fixture);
+    expect(input.value).toBe('1234.5'); // raw while editing
+
+    input.value = '9.876,54';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(fixture);
+    expect(fixture.componentInstance.engine()?.getValue('valor')).toBe(9876.54);
+
+    input.dispatchEvent(new Event('blur'));
+    await settle(fixture);
+    expect(input.value).toContain('9.876,54');
+  });
+
+  it('renders an accordion with one open section at a time toggling', async () => {
+    const acc: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'container', key: 'acc', type: 'accordion', dataScope: 'inherit',
+        children: [
+          {
+            kind: 'container', key: 's1', type: 'panel', dataScope: 'inherit', label: 'Um',
+            children: [{ kind: 'input', key: 'a', type: 'text', label: 'A', dataType: 'string' }],
+          },
+          {
+            kind: 'container', key: 's2', type: 'panel', dataScope: 'inherit', label: 'Dois',
+            children: [{ kind: 'input', key: 'b', type: 'text', label: 'B', dataType: 'string' }],
+          },
+        ],
+      }],
+    };
+    const fixture = create(acc);
+    await settle(fixture);
+    const toggles = fixture.nativeElement.querySelectorAll('.mform-acc-toggle');
+    expect(toggles.length).toBe(2);
+    expect(toggles[0].getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.nativeElement.querySelector('input#mform-a')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('input#mform-b')).toBeNull();
+
+    (toggles[1] as HTMLButtonElement).click();
+    await settle(fixture);
+    expect(fixture.nativeElement.querySelector('input#mform-b')).toBeTruthy();
+  });
+
+  it('holds the wizard on the step while an async rule rejects', async () => {
+    const wizard: FormSchema = {
+      version: 1,
+      settings: { display: 'wizard' },
+      fields: [
+        {
+          kind: 'container', key: 'p1', type: 'panel', dataScope: 'inherit', label: 'Um',
+          children: [{
+            kind: 'input', key: 'codigo', type: 'text', label: 'Código', dataType: 'string',
+            validators: [{ type: 'custom', name: 'unico' }],
+          }],
+        },
+        {
+          kind: 'container', key: 'p2', type: 'panel', dataScope: 'inherit', label: 'Dois',
+          children: [{ kind: 'input', key: 'b', type: 'text', label: 'B', dataType: 'string' }],
+        },
+      ],
+    };
+    const fixture = TestBed.createComponent(FormRendererComponent);
+    fixture.componentRef.setInput('schema', wizard);
+    fixture.componentRef.setInput('validators', {
+      unico: async (value: unknown) => value !== 'ocupado' || 'Código em uso',
+    });
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const engine = fixture.componentInstance.engine()!;
+    engine.setValue('codigo', 'ocupado');
+    await fixture.componentInstance.nextStep();
+    await settle(fixture);
+    expect(fixture.componentInstance.currentStep()).toBe(0);
+    expect(fixture.nativeElement.querySelector('.mform-summary')?.textContent).toContain('Código em uso');
+
+    engine.setValue('codigo', 'livre');
+    await fixture.componentInstance.nextStep();
+    await settle(fixture);
+    expect(fixture.componentInstance.currentStep()).toBe(1);
+  });
+
   it('blocks wizard advance until the current step validates', async () => {
     const wizard: FormSchema = {
       version: 1,

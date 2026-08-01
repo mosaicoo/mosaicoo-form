@@ -13,6 +13,7 @@ import { JsonPipe, NgTemplateOutlet } from '@angular/common';
 import {
   createFormEngine,
   duplicateNode,
+  generateKey,
   getNodeAt,
   insertNode,
   moveNode,
@@ -31,6 +32,7 @@ import { FormRendererComponent } from '@mosaicoo/form-angular';
 import { DesignerNodeComponent } from './designer-node.component.js';
 import { InspectorComponent, type InspectorPatch } from './inspector.component.js';
 import { DEFAULT_CATALOG, type CatalogEntry, type CatalogGroup } from './field-catalog.js';
+import { loadBlocks, saveBlocks, type FormBlock } from './blocks.js';
 import {
   DEFAULT_LAYOUT,
   PANEL_LABELS,
@@ -44,6 +46,37 @@ import {
 
 const EMPTY_SCHEMA: FormSchema = { version: 1, fields: [] };
 const HISTORY_LIMIT = 50;
+
+/** True when `target` is `from` itself or somewhere inside it. */
+function isSameOrInside(from: NodePath, target: NodePath): boolean {
+  return from.every((segment, index) => target[index] === segment);
+}
+
+/**
+ * A move removes before it inserts: when the source sits before the target
+ * under the same parent, every index after it shifts down by one.
+ */
+function adjustAfterRemoval(from: NodePath, target: NodePath): NodePath {
+  const parentDepth = from.length - 1;
+  const sameParent = from.slice(0, parentDepth).every((s, i) => target[i] === s);
+  if (!sameParent || target.length < from.length) return target;
+  const adjusted = [...target];
+  const fromIndex = from[parentDepth]!;
+  const targetIndex = adjusted[parentDepth]!;
+  if (targetIndex > fromIndex) adjusted[parentDepth] = targetIndex - 1;
+  return adjusted;
+}
+
+/** Deep copy of a block with fresh keys, so it can be inserted repeatedly. */
+function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
+  const copy = JSON.parse(JSON.stringify(node)) as FieldNode;
+  const assign = (target: FieldNode) => {
+    target.key = generateKey(schema, target.key);
+    if (target.kind === 'container') target.children.forEach(assign);
+  };
+  assign(copy);
+  return copy;
+}
 
 /**
  * `<mform-designer>` — visual authoring of form schemas.
@@ -75,6 +108,7 @@ const HISTORY_LIMIT = 50;
           <button type="button" (click)="moveSelected(1)" [disabled]="!selected()" title="Move down">↓</button>
           <button type="button" (click)="duplicateSelected()" [disabled]="!selected()" title="Duplicate (Ctrl+D)">⧉</button>
           <button type="button" (click)="removeSelected()" [disabled]="!selected()" title="Delete (Del)">🗑</button>
+          <button type="button" (click)="saveAsBlock()" [disabled]="!selected()" title="Save as reusable block">⊞</button>
         </div>
         <div class="dz-tools">
           @if (diagnostics().length > 0) {
@@ -172,20 +206,35 @@ const HISTORY_LIMIT = 50;
             </aside>
           }
 
-          <main class="dz-canvas" (click)="select(null)">
+          <main class="dz-canvas" [class.is-dragging]="isDragging()" (click)="select(null)">
             @for (node of draft().fields; track node.key; let i = $index) {
+              <div
+                class="dz-dropzone"
+                [class.is-over]="isDropTarget([i])"
+                (dragover)="allowDrop([i], $event)"
+                (drop)="drop([i], $event)"
+              ></div>
               <mform-designer-node
                 [node]="node"
                 [path]="[i]"
                 [engine]="canvasEngine()"
                 [selected]="selected()"
                 (selectNode)="select($event)"
+                draggable="true"
+                (dragstart)="startNodeDrag([i], $event)"
+                (dragend)="endDrag()"
               />
             } @empty {
               <div class="dz-canvas-empty">
-                Click a field in the palette to start building.
+                Click a field in the palette — or drag it here — to start building.
               </div>
             }
+            <div
+              class="dz-dropzone is-last"
+              [class.is-over]="isDropTarget([draft().fields.length])"
+              (dragover)="allowDrop([draft().fields.length], $event)"
+              (drop)="drop([draft().fields.length], $event)"
+            ></div>
           </main>
 
           @if (dockedPanels('right').length > 0) {
@@ -232,10 +281,27 @@ const HISTORY_LIMIT = 50;
                   @if (isGroupOpen(group.label)) {
                     <div class="dz-group-entries">
                       @for (entry of group.entries; track entry.type) {
-                        <button type="button" class="dz-palette-item" (click)="add(entry)"
-                          [title]="'Add ' + entry.label">
-                          <span class="dz-icon">{{ entry.icon }}</span>{{ entry.label }}
-                        </button>
+                        <div class="dz-palette-row">
+                          <button
+                            type="button"
+                            class="dz-palette-item"
+                            draggable="true"
+                            (dragstart)="startEntryDrag(entry, $event)"
+                            (dragend)="endDrag()"
+                            (click)="add(entry)"
+                            [title]="'Add ' + entry.label + ' (or drag onto the canvas)'"
+                          >
+                            <span class="dz-icon">{{ entry.icon }}</span>{{ entry.label }}
+                          </button>
+                          @if (isBlockEntry(entry)) {
+                            <button
+                              type="button"
+                              class="dz-block-remove"
+                              (click)="removeBlock(blockIdOf(entry))"
+                              [attr.aria-label]="'Remove block ' + entry.label"
+                            >✕</button>
+                          }
+                        </div>
                       }
                     </div>
                   }
@@ -371,7 +437,29 @@ export class FormDesignerComponent {
     });
   }
 
-  readonly catalog = computed<CatalogGroup[]>(() => [...DEFAULT_CATALOG, ...this.extraCatalog()]);
+  /** Saved blocks (host-controlled when `[blocks]` is bound). */
+  readonly blocks = input<FormBlock[] | null>(null);
+  readonly blocksChanged = output<FormBlock[]>();
+  private readonly localBlocks = signal<FormBlock[]>([]);
+  readonly effectiveBlocks = computed<FormBlock[]>(() => this.blocks() ?? this.localBlocks());
+
+  /** Palette = built-ins + host extras + saved blocks as a group. */
+  readonly catalog = computed<CatalogGroup[]>(() => {
+    const groups = [...DEFAULT_CATALOG, ...this.extraCatalog()];
+    const blocks = this.effectiveBlocks();
+    if (blocks.length > 0) {
+      groups.push({
+        label: 'Blocks',
+        entries: blocks.map((block) => ({
+          type: `block:${block.id}`,
+          label: block.label,
+          icon: '⊞',
+          create: (schema: FormSchema) => rekeyBlock(block.node, schema),
+        })),
+      });
+    }
+    return groups;
+  });
   readonly diagnostics = computed<SchemaDiagnostic[]>(() => validateSchema(this.draft()));
   readonly exportedJson = computed(() => JSON.stringify(this.draft(), null, 2));
 
@@ -404,6 +492,7 @@ export class FormDesignerComponent {
 
   constructor() {
     this.layout.set(loadLayout(this.storage));
+    this.localBlocks.set(loadBlocks(this.storage));
     // First palette group starts expanded; the rest opens on demand.
     const first = this.catalog()[0]?.label;
     if (first) this.openGroups.set(new Set([first]));
@@ -513,6 +602,106 @@ export class FormDesignerComponent {
     const selected = this.selected();
     if (!selected) return;
     this.commit(updateNode(this.draft(), selected, event.patch));
+  }
+
+  // -- reusable blocks ------------------------------------------------------
+
+  /** Saves the selected node (with its subtree) as a reusable block. */
+  saveAsBlock(): void {
+    const selected = this.selected();
+    const node = selected ? getNodeAt(this.draft(), selected) : null;
+    if (!node) return;
+    const label = node.label ?? node.key;
+    const block: FormBlock = {
+      id: `${node.key}-${this.effectiveBlocks().length + 1}`,
+      label,
+      node: JSON.parse(JSON.stringify(node)) as FieldNode,
+    };
+    const next = [...this.effectiveBlocks(), block];
+    if (this.blocks() === null) {
+      this.localBlocks.set(next);
+      saveBlocks(this.storage, next);
+    }
+    this.blocksChanged.emit(next);
+  }
+
+  removeBlock(id: string): void {
+    const next = this.effectiveBlocks().filter((block) => block.id !== id);
+    if (this.blocks() === null) {
+      this.localBlocks.set(next);
+      saveBlocks(this.storage, next);
+    }
+    this.blocksChanged.emit(next);
+  }
+
+  isBlockEntry(entry: CatalogEntry): boolean {
+    return entry.type.startsWith('block:');
+  }
+
+  blockIdOf(entry: CatalogEntry): string {
+    return entry.type.slice('block:'.length);
+  }
+
+  // -- drag and drop --------------------------------------------------------
+
+  /** What is being dragged: a palette entry or an existing node. */
+  private readonly dragging = signal<
+    { kind: 'entry'; entry: CatalogEntry } | { kind: 'node'; path: NodePath } | null
+  >(null);
+  /** Drop target highlighted while hovering. */
+  readonly dropTarget = signal<string | null>(null);
+
+  startEntryDrag(entry: CatalogEntry, event: DragEvent): void {
+    this.dragging.set({ kind: 'entry', entry });
+    event.dataTransfer?.setData('text/plain', entry.type);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+  }
+
+  startNodeDrag(path: NodePath, event: DragEvent): void {
+    this.dragging.set({ kind: 'node', path });
+    event.dataTransfer?.setData('text/plain', path.join('.'));
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+  }
+
+  endDrag(): void {
+    this.dragging.set(null);
+    this.dropTarget.set(null);
+  }
+
+  allowDrop(target: NodePath, event: DragEvent): void {
+    if (!this.dragging()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.dropTarget.set(target.join('.'));
+  }
+
+  /** Drops onto `target`, the position the node should occupy. */
+  drop(target: NodePath, event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const dragging = this.dragging();
+    this.endDrag();
+    if (!dragging) return;
+
+    if (dragging.kind === 'entry') {
+      const node = dragging.entry.create(this.draft());
+      this.commit(insertNode(this.draft(), target, node));
+      this.select(target);
+      return;
+    }
+    const from = dragging.path;
+    if (isSameOrInside(from, target)) return; // never drop a node into itself
+    const adjusted = adjustAfterRemoval(from, target);
+    this.commit(moveNode(this.draft(), from, adjusted));
+    this.select(adjusted);
+  }
+
+  isDropTarget(path: NodePath): boolean {
+    return this.dropTarget() === path.join('.');
+  }
+
+  isDragging(): boolean {
+    return this.dragging() !== null;
   }
 
   // -- selection ------------------------------------------------------------

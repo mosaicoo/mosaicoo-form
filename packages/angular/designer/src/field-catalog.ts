@@ -117,6 +117,16 @@ export const DEFAULT_CATALOG: CatalogGroup[] = [
         },
       },
       {
+        type: 'accordion', label: 'Accordion', icon: '☰',
+        create: (s) => {
+          const key = generateKey(s, 'accordion');
+          return { kind: 'container', key, type: 'accordion', dataScope: 'inherit', children: [
+            { kind: 'container', key: `${key}-section-1`, type: 'panel', dataScope: 'inherit', label: 'Section 1', children: [] },
+            { kind: 'container', key: `${key}-section-2`, type: 'panel', dataScope: 'inherit', label: 'Section 2', children: [] },
+          ] };
+        },
+      },
+      {
         type: 'group', label: 'Data group', icon: '⧈',
         create: (s) => ({ kind: 'container', key: generateKey(s, 'group'), type: 'group',
           dataScope: 'nested', label: 'Group', children: [] }),

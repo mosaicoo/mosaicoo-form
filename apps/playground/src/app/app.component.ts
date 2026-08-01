@@ -214,6 +214,35 @@ const EXAMPLE_EXTENSOES = {
       validators: [{ type: 'maxLength', value: 4 }],
     },
     {
+      kind: 'container', key: 'financeiro', type: 'accordion', dataScope: 'inherit',
+      children: [
+        {
+          kind: 'container', key: 'sec-valores', type: 'panel', dataScope: 'inherit',
+          label: 'Valores (moeda por locale)',
+          children: [
+            {
+              kind: 'input', key: 'orcamento', type: 'currency', label: 'Orçamento', dataType: 'number',
+              format: { number: { locale: 'pt-BR', style: 'currency', currency: 'BRL' } },
+              description: 'Formata ao sair do campo; o dado salvo é o número puro',
+              defaultValue: 1234.5,
+            },
+            {
+              kind: 'input', key: 'desconto', type: 'number', label: 'Desconto', dataType: 'number',
+              format: { number: { locale: 'pt-BR', style: 'percent' } },
+              defaultValue: 0.15,
+            },
+          ],
+        },
+        {
+          kind: 'container', key: 'sec-obs', type: 'panel', dataScope: 'inherit',
+          label: 'Observações',
+          children: [
+            { kind: 'input', key: 'obs', type: 'textarea', label: 'Notas', dataType: 'string' },
+          ],
+        },
+      ],
+    },
+    {
       kind: 'container', key: 'tarefas', type: 'datagrid', dataScope: 'array', label: 'Tarefas',
       children: [
         { kind: 'input', key: 'titulo', type: 'text', label: 'Título', dataType: 'string' },

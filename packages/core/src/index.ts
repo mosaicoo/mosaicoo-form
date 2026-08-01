@@ -12,6 +12,7 @@ export type {
   FormSchema,
   FormSettings,
   InputField,
+  NumberFormatSpec,
   OptionsProviderFn,
   OptionsProviderRegistry,
   OptionsRequest,
@@ -71,6 +72,7 @@ export {
 
 // Formatting
 export { applyMask, maskValue, stripMask } from './util/mask.js';
+export { formatNumber, parseNumber } from './util/number-format.js';
 
 // Validation
 export {

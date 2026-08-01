@@ -74,6 +74,17 @@ contribute a palette entry; the Inspector edits its settings through the
 **Workspace** — panels (Fields, Structure, Properties) dock left or right or
 hide, with presets and per-user persistence, like a professional IDE.
 
+**Drag and drop** — drag palette entries onto the canvas and reorder nodes by
+dragging; drop zones highlight the landing position.
+
+**Reusable blocks** — save any subtree as a named block and drop it into other
+forms (keys are regenerated). Blocks persist locally by default; bind
+`[blocks]` / `(blocksChanged)` to store them wherever your platform keeps
+shared assets.
+
+The canvas renders leaves with the RUNTIME components and the runtime theme,
+so what you design is exactly what your users get.
+
 ## Material Design 3 adapter
 
 Optional entry point (requires `@angular/material`, an optional peer):

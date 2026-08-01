@@ -13,7 +13,7 @@ import {
   untracked,
   type Type,
 } from '@angular/core';
-import { maskValue } from '@mosaicoo/form-core';
+import { formatNumber, maskValue, parseNumber } from '@mosaicoo/form-core';
 import type {
   ContainerField,
   FieldNode,
@@ -46,6 +46,9 @@ function formatBytes(bytes: number): string {
   encapsulation: ViewEncapsulation.None,
   host: { class: 'mform-node' },
   imports: [NgComponentOutlet, NgTemplateOutlet],
+  // The field/container theme travels with the NODE so anything that renders
+  // nodes — including the Designer canvas — looks exactly like the runtime.
+  styleUrls: ['./form-theme.css'],
   template: `
     @let n = node();
     @if (visible()) {
@@ -78,6 +81,42 @@ function formatBytes(bytes: number): string {
                       <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [mode]="mode()" [notify]="notify()" [scope]="childScope()" />
                     }
                   </div>
+                }
+              </div>
+            }
+            @case ('accordion') {
+              <div class="mform-accordion">
+                @for (section of container().children; track section.key; let i = $index) {
+                  <section class="mform-acc-item" [class.is-open]="isSectionOpen(i)">
+                    <h3 class="mform-acc-head">
+                      <button
+                        type="button"
+                        class="mform-acc-toggle"
+                        [attr.aria-expanded]="isSectionOpen(i)"
+                        [attr.aria-controls]="controlId() + '-sec-' + i"
+                        (click)="toggleSection(i)"
+                      >
+                        <span class="mform-acc-caret" aria-hidden="true">
+                          {{ isSectionOpen(i) ? '▾' : '▸' }}
+                        </span>
+                        {{ section.label || 'Section ' + (i + 1) }}
+                      </button>
+                    </h3>
+                    @if (isSectionOpen(i)) {
+                      <div class="mform-acc-body" [id]="controlId() + '-sec-' + i" role="region">
+                        <mform-node
+                          [node]="section"
+                          [engine]="engine()"
+                          [tick]="tick()"
+                          [providers]="providers()"
+                          [mode]="mode()"
+                          [notify]="notify()"
+                          [scope]="childScope()"
+                          [bare]="true"
+                        />
+                      </div>
+                    }
+                  </section>
                 }
               </div>
             }
@@ -341,18 +380,19 @@ function formatBytes(bytes: number): string {
                     }
                     <input
                       class="mform-control"
-                      [type]="inputType()"
+                      [type]="numericFormatted() ? 'text' : inputType()"
                       [id]="controlId()"
                       [value]="stringValue()"
                       [placeholder]="field().placeholder || ''"
                       [disabled]="controlDisabled()"
-                      [attr.step]="field().type === 'currency' ? '0.01' : null"
-                      [attr.inputmode]="field().type === 'currency' ? 'decimal' : null"
+                      [attr.step]="field().type === 'currency' && !numericFormatted() ? '0.01' : null"
+                      [attr.inputmode]="field().type === 'currency' || numericFormatted() ? 'decimal' : null"
                       [attr.aria-required]="required() || null"
                       [attr.aria-invalid]="errors().length > 0 || null"
                       [attr.aria-describedby]="describedBy()"
                       (input)="setString($event)"
-                      (blur)="touch()"
+                      (focus)="onFocus()"
+                      (blur)="onBlur()"
                     />
                     @if (suffix(); as s) {
                       <span class="mform-suffix" aria-hidden="true">{{ s }}</span>
@@ -507,6 +547,9 @@ export class FormNodeComponent {
   private optionsRequestSeq = 0;
 
   constructor() {
+    // Autocomplete fields refresh their cached results on observed changes.
+    effect(() => this.watchReferenceRefresh());
+
     effect(() => {
       const node = this.node();
       const registry = this.providers();
@@ -625,12 +668,30 @@ export class FormNodeComponent {
     return this.engine().isVisible(key);
   }
 
-  containerLayout(): 'columns' | 'tabs' | 'array' | 'block' {
+  containerLayout(): 'columns' | 'tabs' | 'accordion' | 'array' | 'block' {
     const node = this.container();
     if (node.dataScope === 'array') return 'array';
     if (node.type === 'tabs') return 'tabs';
+    if (node.type === 'accordion') return 'accordion';
     if (node.type === 'columns' && node.columns?.length) return 'columns';
     return 'block';
+  }
+
+  /** Open accordion sections; the first one starts expanded. */
+  private readonly openSections = signal<Set<number> | null>(null);
+
+  isSectionOpen(index: number): boolean {
+    const open = this.openSections();
+    return open === null ? index === 0 : open.has(index);
+  }
+
+  toggleSection(index: number): void {
+    this.openSections.update((current) => {
+      const next = new Set(current ?? [0]);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
   }
 
   columns(): FieldNode[][] {
@@ -658,9 +719,29 @@ export class FormNodeComponent {
   stringValue(): string {
     const value = this.value();
     if (value === undefined || value === null) return '';
-    const mask = this.field().format?.mask;
-    if (mask && typeof value === 'string') return maskValue(value, mask).masked;
+    const format = this.field().format;
+    if (format?.mask && typeof value === 'string') return maskValue(value, format.mask).masked;
+    // Numbers show formatted while idle and raw while being edited, so the
+    // caret never fights the thousands separators.
+    if (format?.number && !this.focused()) return formatNumber(value, format.number);
     return String(value);
+  }
+
+  /** Tracks focus so numeric formatting steps aside during typing. */
+  readonly focused = signal(false);
+
+  onFocus(): void {
+    if (this.field().format?.number) this.focused.set(true);
+  }
+
+  onBlur(): void {
+    this.focused.set(false);
+    this.touch();
+  }
+
+  /** Numeric inputs stay `text` when formatted (a number input rejects `R$`). */
+  numericFormatted(): boolean {
+    return this.field().format?.number !== undefined;
   }
 
   mapValue(): Record<string, unknown> {
@@ -728,11 +809,16 @@ export class FormNodeComponent {
   setString(event: Event): void {
     const target = event.target as HTMLInputElement | HTMLTextAreaElement;
     const raw = target.value;
-    const mask = this.field().format?.mask;
-    if (mask) {
-      const { masked, raw: stripped } = maskValue(raw, mask);
+    const format = this.field().format;
+    if (format?.mask) {
+      const { masked, raw: stripped } = maskValue(raw, format.mask);
       target.value = masked; // the control always shows the masked shape
-      this.setValue(this.field().format?.keepMask ? masked : stripped);
+      this.setValue(format.keepMask ? masked : stripped);
+      return;
+    }
+    if (format?.number) {
+      // Locale-aware parse: `1.234,56` and `R$ 1.234,56` both land as a number.
+      this.setValue(parseNumber(raw, format.number));
       return;
     }
     if (this.field().dataType === 'number') {
@@ -895,6 +981,34 @@ export class FormNodeComponent {
   private refTimer: ReturnType<typeof setTimeout> | null = null;
   /** Label of the chosen option (falls back to the raw value). */
   readonly refLabel = signal<string | null>(null);
+  /** Last query typed, replayed when `refreshOn` invalidates the results. */
+  private refQuery = '';
+  private refRefreshKey: string | null = null;
+
+  /**
+   * `refreshOn` for autocomplete: when the observed data changes, cached
+   * results are dropped so the next search runs against the new context
+   * (e.g. properties filtered by the selected client).
+   */
+  private watchReferenceRefresh(): void {
+    const field = this.field();
+    const source = field.optionsSource;
+    if (field.type !== 'reference' || source?.type !== 'provider' || !source.refreshOn) return;
+    this.tick();
+    const engine = untracked(() => this.engine());
+    const key =
+      source.refreshOn === 'data'
+        ? JSON.stringify(engine.getData())
+        : JSON.stringify(engine.getValue(source.refreshOn) ?? null);
+    if (this.refRefreshKey === null) {
+      this.refRefreshKey = key;
+      return;
+    }
+    if (key === this.refRefreshKey) return;
+    this.refRefreshKey = key;
+    this.refOptions.set([]);
+    if (this.refOpen()) this.refResolve(this.refQuery);
+  }
 
   refDisplay(): string {
     return this.refLabel() ?? this.stringValue();
@@ -902,6 +1016,7 @@ export class FormNodeComponent {
 
   refSearch(event: Event): void {
     const query = (event.target as HTMLInputElement).value;
+    this.refQuery = query;
     this.refLabel.set(null);
     if (this.refTimer) clearTimeout(this.refTimer);
     this.refTimer = setTimeout(() => this.refResolve(query), 250);

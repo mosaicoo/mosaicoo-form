@@ -11,6 +11,11 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
   fixture.detectChanges();
 }
 
+/** jsdom has no DragEvent; the component only needs a cancelable event. */
+function dragEvent(): DragEvent {
+  return new Event('drag', { bubbles: true, cancelable: true }) as DragEvent;
+}
+
 function entry(type: string) {
   const found = DEFAULT_CATALOG.flatMap((g) => g.entries).find((e) => e.type === type);
   if (!found) throw new Error(`catalog entry ${type} missing`);
@@ -153,6 +158,69 @@ describe('FormDesignerComponent', () => {
       columns: ['Ideias', 'Feito', 'Arquivado'],
     });
     expect(designer.diagnostics()).toEqual([]);
+  });
+
+  it('reorders nodes by drag and drop, adjusting for the removal', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    designer.add(entry('text'));
+    designer.add(entry('number'));
+    designer.add(entry('checkbox'));
+    expect(designer.draft().fields.map((f) => f.type)).toEqual(['text', 'number', 'checkbox']);
+
+    // drag the first node to the end
+    designer.startNodeDrag([0], dragEvent());
+    designer.drop([3], dragEvent());
+    await settle(fixture);
+    expect(designer.draft().fields.map((f) => f.type)).toEqual(['number', 'checkbox', 'text']);
+  });
+
+  it('drops a palette entry at the hovered position', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    designer.add(entry('text'));
+    designer.add(entry('checkbox'));
+
+    designer.startEntryDrag(entry('number'), dragEvent());
+    designer.drop([1], dragEvent());
+    await settle(fixture);
+    expect(designer.draft().fields.map((f) => f.type)).toEqual(['text', 'number', 'checkbox']);
+  });
+
+  it('never drops a node inside itself', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    designer.add(entry('panel'));
+    designer.select([0]);
+    designer.add(entry('text'));
+    const before = JSON.stringify(designer.draft());
+
+    designer.startNodeDrag([0], dragEvent());
+    designer.drop([0, 0], dragEvent());
+    await settle(fixture);
+    expect(JSON.stringify(designer.draft())).toBe(before);
+  });
+
+  it('saves a subtree as a reusable block and re-inserts it with fresh keys', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    designer.add(entry('panel'));
+    designer.select([0]);
+    designer.add(entry('text'));
+    designer.select([0]);
+
+    designer.saveAsBlock();
+    await settle(fixture);
+    const blockGroup = designer.catalog().find((g) => g.label === 'Blocks');
+    expect(blockGroup?.entries).toHaveLength(1);
+
+    designer.select(null);
+    designer.add(blockGroup!.entries[0]!);
+    await settle(fixture);
+    const keys = designer.draft().fields.map((f) => f.key);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2); // keys regenerated, no collision
+    expect(designer.diagnostics().filter((d) => d.code === 'duplicate-key')).toEqual([]);
   });
 
   it('imports a legacy definition and re-exports the edited schema', async () => {

@@ -299,6 +299,36 @@ export class FormEngine {
     return stepErrors;
   }
 
+  /**
+   * `validateContainer` including ASYNC validators — resolves once every rule
+   * of the step has settled. Wizards use it so "Next" never advances past a
+   * server-side check that is still running (or about to fail).
+   */
+  async validateContainerAsync(containerKeyOrPath: string): Promise<FieldError[]> {
+    const paths = this.containerPaths(containerKeyOrPath);
+    await Promise.all(paths.map((path) => this.validateFieldAsync(path)));
+    return this.errors.filter((error) => paths.includes(error.path));
+  }
+
+  /** Concrete, currently visible input paths inside a container. */
+  private containerPaths(containerKeyOrPath: string): string[] {
+    const container = this.entries.find(
+      (entry) =>
+        entry.node.kind === 'container' &&
+        (entry.path === containerKeyOrPath || entry.node.key === containerKeyOrPath),
+    );
+    const target = container?.node;
+    if (!target) return [];
+    const paths: string[] = [];
+    for (const { node, path, parents } of this.inputEntries) {
+      if (!parents.includes(target)) continue;
+      for (const concrete of this.expandPattern(path)) {
+        if (this.isInputVisible(node, parents, concrete)) paths.push(concrete);
+      }
+    }
+    return paths;
+  }
+
   /** Whether async validation is in flight (for a path, or anywhere). */
   isPending(path?: string): boolean {
     return path ? this.pendingPaths.has(path) : this.pendingPaths.size > 0;

@@ -414,6 +414,41 @@ describe('FormEngine', () => {
     expect(good.ok).toBe(true);
   });
 
+  it('validateContainerAsync settles async rules of one step only', async () => {
+    const wizardSchema: FormSchema = {
+      version: 1,
+      settings: { display: 'wizard' },
+      fields: [
+        {
+          kind: 'container', key: 'passo1', type: 'panel', dataScope: 'inherit',
+          children: [{
+            kind: 'input', key: 'codigo', type: 'text', label: 'Código', dataType: 'string',
+            validators: [{ type: 'custom', name: 'unico' }],
+          }],
+        },
+        {
+          kind: 'container', key: 'passo2', type: 'panel', dataScope: 'inherit',
+          children: [{
+            kind: 'input', key: 'outro', type: 'text', label: 'Outro', dataType: 'string',
+            validators: [{ type: 'required' }],
+          }],
+        },
+      ],
+    };
+    const engine = createFormEngine(wizardSchema, {
+      validators: { unico: async (value) => value !== 'ocupado' || 'Código em uso' },
+      initialData: { codigo: 'ocupado' },
+    });
+
+    const step1 = await engine.validateContainerAsync('passo1');
+    expect(step1.map((e) => e.message)).toEqual(['Código em uso']);
+    // the other step's required field was NOT validated
+    expect(engine.getFieldErrors('outro')).toEqual([]);
+
+    engine.setValue('codigo', 'livre');
+    expect(await engine.validateContainerAsync('passo1')).toEqual([]);
+  });
+
   it('snapshot/restore provide draft semantics', () => {
     const engine = createFormEngine(schema);
     engine.setValue('firstName', 'Grace');
