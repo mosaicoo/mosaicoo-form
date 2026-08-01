@@ -108,6 +108,8 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
           <span class="dz-sep"></span>
           <button type="button" (click)="moveSelected(-1)" [disabled]="!selected()" [title]="labels().moveUp">↑</button>
           <button type="button" (click)="moveSelected(1)" [disabled]="!selected()" [title]="labels().moveDown">↓</button>
+          <button type="button" (click)="unnestSelected()" [disabled]="!canUnnest()" [title]="labels().unnest">⇤</button>
+          <button type="button" (click)="nestSelected()" [disabled]="!canNest()" [title]="labels().nest">⇥</button>
           <button type="button" (click)="duplicateSelected()" [disabled]="!selected()" [title]="labels().duplicate">⧉</button>
           <button type="button" (click)="removeSelected()" [disabled]="!selected()" [title]="labels().delete">🗑</button>
           <button type="button" (click)="saveAsBlock()" [disabled]="!selected()" [title]="labels().saveBlock">⊞</button>
@@ -192,7 +194,23 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
 
       @if (preview()) {
         <div class="dz-preview">
-          <mform-renderer [schema]="draft()" (valueChanged)="previewData.set($event)" />
+          <div class="dz-viewports" role="group" [attr.aria-label]="labels().viewport">
+            @for (option of viewports; track option.id) {
+              <button
+                type="button"
+                [class.is-on]="viewport() === option.id"
+                (click)="viewport.set(option.id)"
+                [title]="option.width ? option.label + ' · ' + option.width + 'px' : option.label"
+              >{{ option.icon }} {{ option.label }}</button>
+            }
+          </div>
+          <div
+            class="dz-preview-frame"
+            [class.is-constrained]="viewportWidth() !== null"
+            [style.max-width.px]="viewportWidth()"
+          >
+            <mform-renderer [schema]="draft()" (valueChanged)="previewData.set($event)" />
+          </div>
           <details class="dz-preview-data">
             <summary>{{ labels().testData }}</summary>
             <pre>{{ previewData() | json }}</pre>
@@ -392,6 +410,18 @@ export class FormDesignerComponent {
   readonly selected = signal<NodePath | null>(null);
   readonly preview = signal(false);
   readonly previewData = signal<Record<string, unknown>>({});
+
+  /** Preview viewport: the frame drives the form's container queries. */
+  readonly viewport = signal<'desktop' | 'tablet' | 'mobile'>('desktop');
+  readonly viewports: Array<{ id: 'desktop' | 'tablet' | 'mobile'; label: string; icon: string; width: number | null }> = [
+    { id: 'desktop', label: 'Desktop', icon: '🖥', width: null },
+    { id: 'tablet', label: 'Tablet', icon: '▭', width: 768 },
+    { id: 'mobile', label: 'Mobile', icon: '▯', width: 375 },
+  ];
+
+  viewportWidth(): number | null {
+    return this.viewports.find((option) => option.id === this.viewport())?.width ?? null;
+  }
   readonly dialog = signal<'import' | 'export' | null>(null);
   readonly importError = signal('');
   readonly showDiagnostics = signal(false);
@@ -671,6 +701,47 @@ export class FormDesignerComponent {
     this.commit(updateNode(this.draft(), selected, event.patch));
   }
 
+  /** Whether the selection can be nested into the container above it. */
+  canNest(): boolean {
+    const selected = this.selected();
+    if (!selected) return false;
+    const { parent, index } = parentOf(selected);
+    if (index === 0) return false;
+    return getNodeAt(this.draft(), [...parent, index - 1])?.kind === 'container';
+  }
+
+  canUnnest(): boolean {
+    return (this.selected()?.length ?? 0) > 1;
+  }
+
+  /**
+   * Nests the selection into the container right above it (Alt+→) — the
+   * keyboard equivalent of dragging a field into a panel.
+   */
+  nestSelected(): void {
+    const selected = this.selected();
+    if (!selected) return;
+    const { parent, index } = parentOf(selected);
+    if (index === 0) return;
+    const previous = getNodeAt(this.draft(), [...parent, index - 1]);
+    if (!previous || previous.kind !== 'container') return;
+    // after the removal the container keeps its position (it sits before)
+    const target = [...parent, index - 1, previous.children.length];
+    this.commit(moveNode(this.draft(), selected, target));
+    this.select(target);
+  }
+
+  /** Moves the selection out of its container, right after it (Alt+←). */
+  unnestSelected(): void {
+    const selected = this.selected();
+    if (!selected || selected.length < 2) return;
+    const { parent } = parentOf(selected);
+    const { parent: grandparent, index: parentIndex } = parentOf(parent);
+    const target = [...grandparent, parentIndex + 1];
+    this.commit(moveNode(this.draft(), selected, target));
+    this.select(target);
+  }
+
   // -- reusable blocks ------------------------------------------------------
 
   /** Saves the selected node (with its subtree) as a reusable block. */
@@ -819,6 +890,23 @@ export class FormDesignerComponent {
     } else if (key === 'delete') {
       event.preventDefault();
       this.removeSelected();
+    } else if (key === 'escape') {
+      event.preventDefault();
+      this.workspaceMenu.set(false);
+      this.dialog.set(null);
+      this.select(null);
+    } else if (event.altKey && key === 'arrowup') {
+      event.preventDefault();
+      this.moveSelected(-1);
+    } else if (event.altKey && key === 'arrowdown') {
+      event.preventDefault();
+      this.moveSelected(1);
+    } else if (event.altKey && key === 'arrowright') {
+      event.preventDefault();
+      this.nestSelected();
+    } else if (event.altKey && key === 'arrowleft') {
+      event.preventDefault();
+      this.unnestSelected();
     }
   }
 }

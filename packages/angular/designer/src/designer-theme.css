@@ -468,6 +468,41 @@
 
 .dz-preview { padding: 20px; overflow-y: auto; }
 
+.dz-viewports {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.dz-viewports button {
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 12px;
+  border: 1px solid var(--mform-border, #d9d5e6);
+  border-radius: 999px;
+  background: var(--mform-surface, #fff);
+  color: var(--mform-muted, #6b6580);
+  cursor: pointer;
+}
+
+.dz-viewports button.is-on {
+  background: var(--mform-primary, #6d4bd0);
+  border-color: transparent;
+  color: var(--mform-primary-contrast, #fff);
+}
+
+.dz-preview-frame { margin: 0 auto; transition: max-width 160ms; }
+
+/* A constrained frame reads like a device: bordered, centered, on canvas. */
+.dz-preview-frame.is-constrained {
+  border: 1px solid var(--mform-border, #d9d5e6);
+  border-radius: var(--mform-radius, 10px);
+  padding: 16px;
+  background: var(--mform-surface, #fff);
+  box-shadow: 0 8px 28px rgb(31 27 46 / 8%);
+}
+
 .dz-preview-data { margin-top: 16px; font-size: 12px; }
 .dz-preview-data pre {
   background: var(--mform-surface, #fff);

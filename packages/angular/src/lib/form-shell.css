@@ -10,6 +10,10 @@
   gap: var(--mform-gap, 16px);
   font-family: var(--mform-font, system-ui, 'Segoe UI', sans-serif);
   color: var(--mform-text, #1f1b2e);
+  /* Layout responds to the FORM's own width, not the window: a form inside a
+     narrow drawer stacks its columns even on a wide screen. */
+  container-type: inline-size;
+  container-name: mform;
 }
 
 

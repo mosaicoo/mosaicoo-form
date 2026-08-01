@@ -11,9 +11,12 @@ export interface DesignerLabels {
   redo: string;
   moveUp: string;
   moveDown: string;
+  nest: string;
+  unnest: string;
   duplicate: string;
   delete: string;
   saveBlock: string;
+  viewport: string;
   workspace: string;
   panels: string;
   presets: string;
@@ -43,11 +46,14 @@ export interface DesignerLabels {
 export const DESIGNER_LABELS_EN: DesignerLabels = {
   undo: 'Undo (Ctrl+Z)',
   redo: 'Redo (Ctrl+Y)',
-  moveUp: 'Move up',
-  moveDown: 'Move down',
+  moveUp: 'Move up (Alt+↑)',
+  moveDown: 'Move down (Alt+↓)',
+  nest: 'Nest into the container above (Alt+→)',
+  unnest: 'Move out of the container (Alt+←)',
   duplicate: 'Duplicate (Ctrl+D)',
   delete: 'Delete (Del)',
   saveBlock: 'Save as reusable block',
+  viewport: 'Preview width',
   workspace: 'Workspace',
   panels: 'Panels',
   presets: 'Presets',

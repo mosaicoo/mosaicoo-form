@@ -247,6 +247,51 @@ describe('FormDesignerComponent', () => {
     expect(designer.diagnostics()).toEqual([]);
   });
 
+  it('nests and unnests the selection by keyboard', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    designer.add(entry('panel'));
+    designer.select(null);
+    designer.add(entry('text'));
+    expect(designer.draft().fields.map((f) => f.type)).toEqual(['panel', 'text']);
+
+    // the text sits right after a container: it can be nested into it
+    designer.select([1]);
+    expect(designer.canNest()).toBe(true);
+    designer.nestSelected();
+    await settle(fixture);
+    let panel = designer.draft().fields[0] as ContainerField;
+    expect(designer.draft().fields).toHaveLength(1);
+    expect(panel.children.map((c) => c.type)).toEqual(['text']);
+    expect(designer.selected()).toEqual([0, 0]);
+
+    // and back out, landing right after its former container
+    expect(designer.canUnnest()).toBe(true);
+    designer.unnestSelected();
+    await settle(fixture);
+    panel = designer.draft().fields[0] as ContainerField;
+    expect(panel.children).toHaveLength(0);
+    expect(designer.draft().fields.map((f) => f.type)).toEqual(['panel', 'text']);
+    expect(designer.canUnnest()).toBe(false); // already at root level
+  });
+
+  it('offers preview viewports that constrain the frame width', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    expect(designer.viewportWidth()).toBeNull(); // desktop = unconstrained
+
+    designer.viewport.set('tablet');
+    expect(designer.viewportWidth()).toBe(768);
+    designer.viewport.set('mobile');
+    expect(designer.viewportWidth()).toBe(375);
+
+    designer.preview.set(true);
+    await settle(fixture);
+    const frame = fixture.nativeElement.querySelector('.dz-preview-frame') as HTMLElement;
+    expect(frame.style.maxWidth).toBe('375px');
+    expect(frame.classList).toContain('is-constrained');
+  });
+
   it('translates its own texts through labels', async () => {
     const fixture = TestBed.createComponent(FormDesignerComponent);
     fixture.componentRef.setInput('labels', {

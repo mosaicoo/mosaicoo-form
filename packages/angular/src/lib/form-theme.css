@@ -102,7 +102,12 @@ textarea.mform-control { min-height: 72px; resize: vertical; }
 
 .mform-columns { display: grid; gap: var(--mform-gap, 16px); }
 
-/* Columns collapse to a single stack on narrow viewports. */
+/* Columns collapse to a single stack when the FORM is narrow (container
+   query) — the media query keeps small viewports covered as a fallback. */
+@container mform (max-width: 640px) {
+  .mform-columns { grid-template-columns: 1fr !important; }
+}
+
 @media (max-width: 640px) {
   .mform-columns { grid-template-columns: 1fr !important; }
 }

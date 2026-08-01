@@ -85,6 +85,14 @@ overrides fall back to English); translate the palette by passing your own
 **Resizable docks** — drag the splitter between a panel rail and the canvas;
 widths persist with the layout.
 
+**Keyboard** — Ctrl+Z/Y undo/redo, Ctrl+D duplicate, Del delete, Alt+↑/↓ move,
+**Alt+→ nest into the container above**, **Alt+← move out of it**, Esc clears
+the selection.
+
+**Responsive preview** — preview at desktop, tablet or mobile width. Layout
+reacts to the FORM's own width (CSS container queries), so a form inside a
+narrow drawer stacks its columns even on a wide screen.
+
 **Reusable blocks** — save any subtree as a named block and drop it into other
 forms (keys are regenerated). Blocks persist locally by default; bind
 `[blocks]` / `(blocksChanged)` to store them wherever your platform keeps
