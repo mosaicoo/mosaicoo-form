@@ -13,7 +13,8 @@
     "test:core": "npm run test -w @mosaicoo/form-core",
     "build:core": "npm run build -w @mosaicoo/form-core",
     "build:angular": "ng build form-angular",
-    "playground": "ng serve playground --port 4400"
+    "playground": "ng serve playground --port 4400",
+    "health-gate": "node scripts/health-gate.mjs"
   },
   "dependencies": {
     "@angular/common": "^21.2.0",

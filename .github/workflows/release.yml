@@ -1,0 +1,57 @@
+# Release de @mosaicoo/form-core e @mosaicoo/form-angular — disparado por tag.
+#
+# Fluxo (herdado do @mosaicoo/kanban / @mosaicoo/svg-engine, com as lições):
+#   git tag vX.Y.Z → push → este workflow BUILDA → TESTA → GATE DE SAÚDE em
+#   runtime → publica com OIDC (Trusted Publishing / provenance, sem
+#   NPM_TOKEN no repo). O core publica ANTES do angular (dependência).
+#
+# Pré-requisito no npm: os DOIS pacotes configurados como Trusted Publisher
+# apontando para este repo + workflow (Settings de cada pacote no npm).
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+  id-token: write # OIDC — Trusted Publishing e provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      # Trusted Publishing (OIDC) exige npm >= 11.5.1 e o Node 22 traz o 10.
+      # MAJOR FIXADO: npm@latest já quebrou gate por mudança de formato do
+      # `npm pack --json` entre majors.
+      - name: Atualizar npm (suporte a OIDC)
+        run: npm install -g npm@11
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # BUILD ANTES DE TESTAR (o gate consome os dist reais).
+      - name: Build (core + angular)
+        run: npm run build
+
+      - name: Testes do core
+        run: npm run test:core
+
+      - name: Gate de saúde dos pacotes
+        run: npm run health-gate
+
+      - name: Publicar @mosaicoo/form-core (OIDC)
+        run: npm publish
+        working-directory: packages/core
+
+      - name: Publicar @mosaicoo/form-angular (OIDC)
+        run: npm publish
+        working-directory: dist/form-angular

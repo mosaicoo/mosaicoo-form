@@ -1,0 +1,31 @@
+# CI — build + testes + gate de saúde a cada push/PR na master.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # Build antes de testar: specs e o gate consomem o dist.
+      - name: Build (core + angular)
+        run: npm run build
+
+      - name: Testes do core
+        run: npm run test:core
+
+      - name: Gate de saúde dos pacotes
+        run: npm run health-gate

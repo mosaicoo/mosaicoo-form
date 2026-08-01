@@ -3,6 +3,25 @@
   "version": "0.1.0",
   "description": "Headless form engine: schema model, state, validation, conditional logic and pluggable importers",
   "license": "MIT",
+  "author": "Mosaicoo",
+  "homepage": "https://github.com/mosaicoo/mosaicoo-form#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mosaicoo/mosaicoo-form.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/mosaicoo/mosaicoo-form/issues"
+  },
+  "keywords": [
+    "forms",
+    "form-engine",
+    "headless",
+    "dynamic-forms",
+    "validation",
+    "schema",
+    "typescript"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,8 +32,12 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
