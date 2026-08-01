@@ -74,8 +74,16 @@ contribute a palette entry; the Inspector edits its settings through the
 **Workspace** — panels (Fields, Structure, Properties) dock left or right or
 hide, with presets and per-user persistence, like a professional IDE.
 
-**Drag and drop** — drag palette entries onto the canvas and reorder nodes by
-dragging; drop zones highlight the landing position.
+**Drag and drop** — drag palette entries onto the canvas, INTO containers and
+into individual columns; reorder nodes by dragging. Drop zones highlight the
+landing position and the columns map stays consistent automatically.
+
+**Localizable** — every designer string comes from `[labels]` (partial
+overrides fall back to English); translate the palette by passing your own
+`[catalog]` (start from `DEFAULT_CATALOG`).
+
+**Resizable docks** — drag the splitter between a panel rail and the canvas;
+widths persist with the layout.
 
 **Reusable blocks** — save any subtree as a named block and drop it into other
 forms (keys are regenerated). Blocks persist locally by default; bind

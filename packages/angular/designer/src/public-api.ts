@@ -10,6 +10,8 @@ export { DesignerNodeComponent } from './designer-node.component.js';
 export { InspectorComponent, type InspectorPatch } from './inspector.component.js';
 export { DEFAULT_CATALOG, type CatalogEntry, type CatalogGroup } from './field-catalog.js';
 export type { FormBlock } from './blocks.js';
+export { DESIGNER_LABELS_EN, type DesignerLabels } from './designer-labels.js';
+export { dropId, type DropTarget } from './drag-drop.js';
 export {
   DEFAULT_LAYOUT,
   PANEL_LABELS,

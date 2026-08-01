@@ -6,9 +6,10 @@
     "baseUrl": "./",
     "paths": {
       "@mosaicoo/form-angular": ["src/public-api.ts"],
-      "@mosaicoo/form-angular/designer": ["designer/src/public-api.ts"]
+      "@mosaicoo/form-angular/designer": ["designer/src/public-api.ts"],
+      "@mosaicoo/form-angular/material": ["material/src/public-api.ts"]
     }
   },
-  "include": ["src/**/*.ts", "designer/src/**/*.ts"],
+  "include": ["src/**/*.ts", "designer/src/**/*.ts", "material/src/**/*.ts"],
   "exclude": []
 }

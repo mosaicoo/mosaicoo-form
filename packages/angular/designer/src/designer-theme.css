@@ -124,8 +124,27 @@
   background: var(--mform-surface, #fff);
 }
 
-.dz-dock-left { border-right: 1px solid var(--mform-border, #d9d5e6); }
-.dz-dock-right { border-left: 1px solid var(--mform-border, #d9d5e6); }
+.dz-dock-left { border-right: 1px solid var(--mform-border, #d9d5e6); position: relative; }
+.dz-dock-right { border-left: 1px solid var(--mform-border, #d9d5e6); position: relative; }
+
+/* Splitter: drag to resize the dock; the layout persists on release. */
+.dz-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+.dz-splitter-left { right: -3px; }
+.dz-splitter-right { left: -3px; }
+
+.dz-splitter:hover, .dz-splitter:active {
+  background: var(--mform-primary, #6d4bd0);
+  opacity: 0.35;
+}
 
 .dz-panel {
   display: flex;

@@ -33,6 +33,8 @@ import { DesignerNodeComponent } from './designer-node.component.js';
 import { InspectorComponent, type InspectorPatch } from './inspector.component.js';
 import { DEFAULT_CATALOG, type CatalogEntry, type CatalogGroup } from './field-catalog.js';
 import { loadBlocks, saveBlocks, type FormBlock } from './blocks.js';
+import { DESIGNER_LABELS_EN, type DesignerLabels } from './designer-labels.js';
+import { dropId, type DropTarget } from './drag-drop.js';
 import {
   DEFAULT_LAYOUT,
   PANEL_LABELS,
@@ -101,14 +103,14 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
     <div class="dz-shell" (keydown)="onKeydown($event)">
       <header class="dz-toolbar">
         <div class="dz-tools">
-          <button type="button" (click)="undo()" [disabled]="past().length === 0" title="Undo (Ctrl+Z)">↶</button>
-          <button type="button" (click)="redo()" [disabled]="future().length === 0" title="Redo (Ctrl+Y)">↷</button>
+          <button type="button" (click)="undo()" [disabled]="past().length === 0" [title]="labels().undo">↶</button>
+          <button type="button" (click)="redo()" [disabled]="future().length === 0" [title]="labels().redo">↷</button>
           <span class="dz-sep"></span>
-          <button type="button" (click)="moveSelected(-1)" [disabled]="!selected()" title="Move up">↑</button>
-          <button type="button" (click)="moveSelected(1)" [disabled]="!selected()" title="Move down">↓</button>
-          <button type="button" (click)="duplicateSelected()" [disabled]="!selected()" title="Duplicate (Ctrl+D)">⧉</button>
-          <button type="button" (click)="removeSelected()" [disabled]="!selected()" title="Delete (Del)">🗑</button>
-          <button type="button" (click)="saveAsBlock()" [disabled]="!selected()" title="Save as reusable block">⊞</button>
+          <button type="button" (click)="moveSelected(-1)" [disabled]="!selected()" [title]="labels().moveUp">↑</button>
+          <button type="button" (click)="moveSelected(1)" [disabled]="!selected()" [title]="labels().moveDown">↓</button>
+          <button type="button" (click)="duplicateSelected()" [disabled]="!selected()" [title]="labels().duplicate">⧉</button>
+          <button type="button" (click)="removeSelected()" [disabled]="!selected()" [title]="labels().delete">🗑</button>
+          <button type="button" (click)="saveAsBlock()" [disabled]="!selected()" [title]="labels().saveBlock">⊞</button>
         </div>
         <div class="dz-tools">
           @if (diagnostics().length > 0) {
@@ -117,12 +119,12 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
             </button>
           }
           <div class="dz-menu">
-            <button type="button" (click)="workspaceMenu.set(!workspaceMenu())" title="Workspace layout">
-              ▦ Workspace
+            <button type="button" (click)="workspaceMenu.set(!workspaceMenu())" [title]="labels().workspace">
+              ▦ {{ labels().workspace }}
             </button>
             @if (workspaceMenu()) {
               <div class="dz-menu-panel" role="menu">
-                <span class="dz-menu-title">Panels</span>
+                <span class="dz-menu-title">{{ labels().panels }}</span>
                 @for (panel of panelIds; track panel) {
                   <div class="dz-menu-row">
                     <span>{{ panelLabel(panel) }}</span>
@@ -137,20 +139,20 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
                     </span>
                   </div>
                 }
-                <span class="dz-menu-title">Presets</span>
+                <span class="dz-menu-title">{{ labels().presets }}</span>
                 @for (preset of presets; track preset.id) {
                   <button type="button" class="dz-menu-item" (click)="applyPreset(preset.id)">
                     {{ preset.label }}
                   </button>
                 }
-                <button type="button" class="dz-menu-item" (click)="resetLayout()">Reset layout</button>
+                <button type="button" class="dz-menu-item" (click)="resetLayout()">{{ labels().resetLayout }}</button>
               </div>
             }
           </div>
-          <button type="button" (click)="dialog.set(dialog() === 'import' ? null : 'import')">Import</button>
-          <button type="button" (click)="openExport()">Export</button>
+          <button type="button" (click)="dialog.set(dialog() === 'import' ? null : 'import')">{{ labels().import }}</button>
+          <button type="button" (click)="openExport()">{{ labels().export }}</button>
           <button type="button" class="dz-primary" (click)="preview.set(!preview())">
-            {{ preview() ? 'Design' : 'Preview' }}
+            {{ preview() ? labels().design : labels().preview }}
           </button>
         </div>
       </header>
@@ -167,23 +169,23 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
 
       @if (dialog() === 'export') {
         <div class="dz-dialog">
-          <h4>Schema JSON</h4>
+          <h4>{{ labels().exportTitle }}</h4>
           <textarea readonly rows="12">{{ exportedJson() }}</textarea>
           <div class="dz-dialog-actions">
-            <button type="button" (click)="dialog.set(null)">Close</button>
+            <button type="button" (click)="dialog.set(null)">{{ labels().close }}</button>
           </div>
         </div>
       }
       @if (dialog() === 'import') {
         <div class="dz-dialog">
-          <h4>Import definition (native schema or supported formats)</h4>
-          <textarea rows="12" #importArea placeholder='{"version":1,"fields":[…]} or a legacy definition'></textarea>
+          <h4>{{ labels().importTitle }}</h4>
+          <textarea rows="12" #importArea [placeholder]="labels().importPlaceholder"></textarea>
           @if (importError()) {
             <p class="dz-import-error" role="alert">{{ importError() }}</p>
           }
           <div class="dz-dialog-actions">
-            <button type="button" (click)="dialog.set(null)">Cancel</button>
-            <button type="button" class="dz-primary" (click)="doImport(importArea.value)">Import</button>
+            <button type="button" (click)="dialog.set(null)">{{ labels().cancel }}</button>
+            <button type="button" class="dz-primary" (click)="doImport(importArea.value)">{{ labels().import }}</button>
           </div>
         </div>
       }
@@ -192,17 +194,29 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
         <div class="dz-preview">
           <mform-renderer [schema]="draft()" (valueChanged)="previewData.set($event)" />
           <details class="dz-preview-data">
-            <summary>Test data</summary>
+            <summary>{{ labels().testData }}</summary>
             <pre>{{ previewData() | json }}</pre>
           </details>
         </div>
       } @else {
-        <div class="dz-body" [style.grid-template-columns]="bodyColumns()">
+        <div
+          class="dz-body"
+          [style.grid-template-columns]="bodyColumns()"
+          (pointermove)="onResizeMove($event)"
+          (pointerup)="endResize()"
+          (pointercancel)="endResize()"
+        >
           @if (dockedPanels('left').length > 0) {
             <aside class="dz-dock dz-dock-left">
               @for (panel of dockedPanels('left'); track panel) {
                 <ng-container *ngTemplateOutlet="panelTemplate; context: { $implicit: panel }" />
               }
+              <div
+                class="dz-splitter dz-splitter-left"
+                role="separator"
+                aria-orientation="vertical"
+                (pointerdown)="startResize('left', $event)"
+              ></div>
             </aside>
           }
 
@@ -210,35 +224,47 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
             @for (node of draft().fields; track node.key; let i = $index) {
               <div
                 class="dz-dropzone"
-                [class.is-over]="isDropTarget([i])"
-                (dragover)="allowDrop([i], $event)"
-                (drop)="drop([i], $event)"
+                [class.is-over]="isDropTarget({ path: [i] })"
+                (dragover)="allowDrop({ path: [i] }, $event)"
+                (drop)="drop({ path: [i] }, $event)"
               ></div>
               <mform-designer-node
                 [node]="node"
                 [path]="[i]"
                 [engine]="canvasEngine()"
                 [selected]="selected()"
-                (selectNode)="select($event)"
+                [dragging]="isDragging()"
+                [activeDrop]="dropTarget()"
                 draggable="true"
                 (dragstart)="startNodeDrag([i], $event)"
                 (dragend)="endDrag()"
+                (selectNode)="select($event)"
+                (nodeDragStart)="startNodeDrag($event)"
+                (dragOverTarget)="allowDrop($event)"
+                (dropOnTarget)="drop($event)"
+                (dragFinished)="endDrag()"
               />
             } @empty {
               <div class="dz-canvas-empty">
-                Click a field in the palette — or drag it here — to start building.
+                {{ labels().canvasEmpty }}
               </div>
             }
             <div
               class="dz-dropzone is-last"
-              [class.is-over]="isDropTarget([draft().fields.length])"
-              (dragover)="allowDrop([draft().fields.length], $event)"
-              (drop)="drop([draft().fields.length], $event)"
+              [class.is-over]="isDropTarget({ path: [draft().fields.length] })"
+              (dragover)="allowDrop({ path: [draft().fields.length] }, $event)"
+              (drop)="drop({ path: [draft().fields.length] }, $event)"
             ></div>
           </main>
 
           @if (dockedPanels('right').length > 0) {
             <aside class="dz-dock dz-dock-right">
+              <div
+                class="dz-splitter dz-splitter-right"
+                role="separator"
+                aria-orientation="vertical"
+                (pointerdown)="startResize('right', $event)"
+              ></div>
               @for (panel of dockedPanels('right'); track panel) {
                 <ng-container *ngTemplateOutlet="panelTemplate; context: { $implicit: panel }" />
               }
@@ -256,10 +282,10 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
           <span class="dz-panel-actions">
             <button
               type="button"
-              [title]="panelSide(panel) === 'left' ? 'Move right' : 'Move left'"
+              [title]="panelSide(panel) === 'left' ? labels().moveRight : labels().moveLeft"
               (click)="dock(panel, panelSide(panel) === 'left' ? 'right' : 'left')"
             >{{ panelSide(panel) === 'left' ? '⇥' : '⇤' }}</button>
-            <button type="button" title="Hide panel" (click)="dock(panel, 'hidden')">✕</button>
+            <button type="button" [title]="labels().hidePanel" (click)="dock(panel, 'hidden')">✕</button>
           </span>
         </header>
         <div class="dz-panel-body">
@@ -322,7 +348,7 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
                     {{ item.label }}
                   </button>
                 } @empty {
-                  <span class="dz-empty">no fields yet</span>
+                  <span class="dz-empty">{{ labels().noFields }}</span>
                 }
               </div>
             }
@@ -334,7 +360,7 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
                   (nodePatch)="applyPatch($event)"
                 />
               } @else {
-                <div class="dz-empty dz-props-empty">Select a field to edit its properties.</div>
+                <div class="dz-empty dz-props-empty">{{ labels().selectField }}</div>
               }
             }
           }
@@ -350,6 +376,12 @@ export class FormDesignerComponent {
   readonly source = input<unknown>(null);
   /** Extra palette groups contributed by the host. */
   readonly extraCatalog = input<CatalogGroup[]>([]);
+  /** Replaces the built-in palette (e.g. a translated DEFAULT_CATALOG). */
+  readonly catalogOverride = input<CatalogGroup[] | null>(null, { alias: 'catalog' });
+  /** Designer texts; partial overrides fall back to English. */
+  readonly labels = input(DESIGNER_LABELS_EN, {
+    transform: (value: Partial<DesignerLabels>) => ({ ...DESIGNER_LABELS_EN, ...value }),
+  });
 
   /** Emitted after every committed edit (undo/redo included). */
   readonly schemaChanged = output<FormSchema>();
@@ -386,7 +418,10 @@ export class FormDesignerComponent {
   })();
 
   panelLabel(panel: PanelId): string {
-    return PANEL_LABELS[panel];
+    const labels = this.labels();
+    if (panel === 'palette') return labels.panelFields;
+    if (panel === 'structure') return labels.panelStructure;
+    return labels.panelProperties;
   }
 
   panelSide(panel: PanelId): DockSide {
@@ -424,6 +459,38 @@ export class FormDesignerComponent {
     this.workspaceMenu.set(false);
   }
 
+  /** Live drag state of a dock splitter. */
+  private resizing: { side: 'left' | 'right'; startX: number; startWidth: number } | null = null;
+
+  startResize(side: 'left' | 'right', event: PointerEvent): void {
+    event.preventDefault();
+    const layout = this.layout();
+    this.resizing = {
+      side,
+      startX: event.clientX,
+      startWidth: side === 'left' ? layout.leftWidth : layout.rightWidth,
+    };
+    (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
+  }
+
+  onResizeMove(event: PointerEvent): void {
+    const resizing = this.resizing;
+    if (!resizing) return;
+    // dragging right widens a left dock and narrows a right one
+    const delta = event.clientX - resizing.startX;
+    const raw = resizing.startWidth + (resizing.side === 'left' ? delta : -delta);
+    const width = Math.max(160, Math.min(520, Math.round(raw)));
+    this.layout.update((current) =>
+      resizing.side === 'left' ? { ...current, leftWidth: width } : { ...current, rightWidth: width },
+    );
+  }
+
+  endResize(): void {
+    if (!this.resizing) return;
+    this.resizing = null;
+    saveLayout(this.storage, this.layout());
+  }
+
   isGroupOpen(label: string): boolean {
     return this.openGroups().has(label);
   }
@@ -445,7 +512,7 @@ export class FormDesignerComponent {
 
   /** Palette = built-ins + host extras + saved blocks as a group. */
   readonly catalog = computed<CatalogGroup[]>(() => {
-    const groups = [...DEFAULT_CATALOG, ...this.extraCatalog()];
+    const groups = [...(this.catalogOverride() ?? DEFAULT_CATALOG), ...this.extraCatalog()];
     const blocks = this.effectiveBlocks();
     if (blocks.length > 0) {
       groups.push({
@@ -648,7 +715,7 @@ export class FormDesignerComponent {
   private readonly dragging = signal<
     { kind: 'entry'; entry: CatalogEntry } | { kind: 'node'; path: NodePath } | null
   >(null);
-  /** Drop target highlighted while hovering. */
+  /** Drop zone highlighted while hovering (see `dropId`). */
   readonly dropTarget = signal<string | null>(null);
 
   startEntryDrag(entry: CatalogEntry, event: DragEvent): void {
@@ -657,10 +724,10 @@ export class FormDesignerComponent {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
   }
 
-  startNodeDrag(path: NodePath, event: DragEvent): void {
+  startNodeDrag(path: NodePath, event?: DragEvent): void {
     this.dragging.set({ kind: 'node', path });
-    event.dataTransfer?.setData('text/plain', path.join('.'));
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    event?.dataTransfer?.setData('text/plain', path.join('.'));
+    if (event?.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 
   endDrag(): void {
@@ -668,36 +735,37 @@ export class FormDesignerComponent {
     this.dropTarget.set(null);
   }
 
-  allowDrop(target: NodePath, event: DragEvent): void {
+  allowDrop(target: DropTarget, event?: DragEvent): void {
     if (!this.dragging()) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.dropTarget.set(target.join('.'));
+    event?.preventDefault();
+    event?.stopPropagation();
+    this.dropTarget.set(dropId(target));
   }
 
-  /** Drops onto `target`, the position the node should occupy. */
-  drop(target: NodePath, event: DragEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
+  /** Drops onto `target` — the position (and column) the node should occupy. */
+  drop(target: DropTarget, event?: DragEvent): void {
+    event?.preventDefault();
+    event?.stopPropagation();
     const dragging = this.dragging();
     this.endDrag();
     if (!dragging) return;
+    const options = target.column === undefined ? undefined : { column: target.column };
 
     if (dragging.kind === 'entry') {
       const node = dragging.entry.create(this.draft());
-      this.commit(insertNode(this.draft(), target, node));
-      this.select(target);
+      this.commit(insertNode(this.draft(), target.path, node, options));
+      this.select(target.path);
       return;
     }
     const from = dragging.path;
-    if (isSameOrInside(from, target)) return; // never drop a node into itself
-    const adjusted = adjustAfterRemoval(from, target);
-    this.commit(moveNode(this.draft(), from, adjusted));
+    if (isSameOrInside(from, target.path)) return; // never drop a node into itself
+    const adjusted = adjustAfterRemoval(from, target.path);
+    this.commit(moveNode(this.draft(), from, adjusted, options));
     this.select(adjusted);
   }
 
-  isDropTarget(path: NodePath): boolean {
-    return this.dropTarget() === path.join('.');
+  isDropTarget(target: DropTarget): boolean {
+    return this.dropTarget() === dropId(target);
   }
 
   isDragging(): boolean {
@@ -729,7 +797,7 @@ export class FormDesignerComponent {
       this.dialog.set(null);
       this.importError.set('');
     } catch (error) {
-      this.importError.set('Could not import: ' + String(error));
+      this.importError.set(this.labels().importError + String(error));
     }
   }
 

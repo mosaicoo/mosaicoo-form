@@ -28,19 +28,39 @@ export function parentOf(path: NodePath): { parent: NodePath; index: number } {
   return { parent: path.slice(0, -1), index: path[path.length - 1] ?? 0 };
 }
 
+/** Options accepted by insert/move operations. */
+export interface InsertOptions {
+  /**
+   * Target column when the parent is a `columns` container. Defaults to the
+   * column that already holds that position (or the last one).
+   */
+  column?: number;
+}
+
 /** Inserts `node` so it ends up at `path`. */
-export function insertNode(schema: FormSchema, path: NodePath, node: FieldNode): FormSchema {
+export function insertNode(
+  schema: FormSchema,
+  path: NodePath,
+  node: FieldNode,
+  options?: InsertOptions,
+): FormSchema {
   const { parent, index } = parentOf(path);
-  return rewrite(schema, parent, (nodes) => {
+  const withNode = rewrite(schema, parent, (nodes) => {
     const next = [...nodes];
     next.splice(Math.max(0, Math.min(index, next.length)), 0, node);
     return next;
   });
+  // A columns container also maps positions to columns — keep it in sync so
+  // the schema never ends up with dangling indices.
+  return remapColumns(withNode, parent, (columns) =>
+    columnsAfterInsert(columns, index, options?.column),
+  );
 }
 
 export function removeNode(schema: FormSchema, path: NodePath): FormSchema {
   const { parent, index } = parentOf(path);
-  return rewrite(schema, parent, (nodes) => nodes.filter((_, i) => i !== index));
+  const withoutNode = rewrite(schema, parent, (nodes) => nodes.filter((_, i) => i !== index));
+  return remapColumns(withoutNode, parent, (columns) => columnsAfterRemove(columns, index));
 }
 
 /**
@@ -69,10 +89,15 @@ export function updateNode(
  * Moves a node. `to` addresses the tree AFTER the removal — for a move
  * within the same parent, pass the desired final index.
  */
-export function moveNode(schema: FormSchema, from: NodePath, to: NodePath): FormSchema {
+export function moveNode(
+  schema: FormSchema,
+  from: NodePath,
+  to: NodePath,
+  options?: InsertOptions,
+): FormSchema {
   const node = getNodeAt(schema, from);
   if (!node) return schema;
-  return insertNode(removeNode(schema, from), to, node);
+  return insertNode(removeNode(schema, from), to, node, options);
 }
 
 /** Deep-copies the node at `path` right after itself, regenerating keys. */
@@ -110,6 +135,56 @@ function rewrite(
     });
   }
   return { ...schema, fields: rebuild(schema.fields, 0) };
+}
+
+type ColumnMap = NonNullable<ContainerField['columns']>;
+
+/** Applies `change` to the `columns` map of the container at `path`. */
+function remapColumns(
+  schema: FormSchema,
+  path: NodePath,
+  change: (columns: ColumnMap) => ColumnMap,
+): FormSchema {
+  if (path.length === 0) return schema;
+  const container = getNodeAt(schema, path);
+  if (!container || container.kind !== 'container' || !container.columns) return schema;
+  const { parent, index } = parentOf(path);
+  return rewrite(schema, parent, (nodes) =>
+    nodes.map((node, i) =>
+      i === index && node.kind === 'container' && node.columns
+        ? ({ ...node, columns: change(node.columns) } as ContainerField)
+        : node,
+    ),
+  );
+}
+
+/** Shifts positions after an insert and registers the new one in a column. */
+function columnsAfterInsert(
+  columns: ColumnMap,
+  index: number,
+  targetColumn?: number,
+): ColumnMap {
+  // The column that already owned this position keeps it (the new node lands
+  // exactly where the user dropped it); otherwise the last column takes it.
+  const owner =
+    targetColumn ??
+    columns.findIndex((column) => column.children.includes(index));
+  const resolved = owner >= 0 && owner < columns.length ? owner : columns.length - 1;
+  return columns.map((column, columnIndex) => {
+    const shifted = column.children.map((child) => (child >= index ? child + 1 : child));
+    if (columnIndex !== resolved) return { ...column, children: shifted };
+    return { ...column, children: [...shifted, index].sort((a, b) => a - b) };
+  });
+}
+
+/** Drops the removed position and pulls the following ones back. */
+function columnsAfterRemove(columns: ColumnMap, index: number): ColumnMap {
+  return columns.map((column) => ({
+    ...column,
+    children: column.children
+      .filter((child) => child !== index)
+      .map((child) => (child > index ? child - 1 : child)),
+  }));
 }
 
 function collectKeys(schema: FormSchema): Set<string> {

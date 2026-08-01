@@ -170,7 +170,7 @@ describe('FormDesignerComponent', () => {
 
     // drag the first node to the end
     designer.startNodeDrag([0], dragEvent());
-    designer.drop([3], dragEvent());
+    designer.drop({ path: [3] }, dragEvent());
     await settle(fixture);
     expect(designer.draft().fields.map((f) => f.type)).toEqual(['number', 'checkbox', 'text']);
   });
@@ -182,7 +182,7 @@ describe('FormDesignerComponent', () => {
     designer.add(entry('checkbox'));
 
     designer.startEntryDrag(entry('number'), dragEvent());
-    designer.drop([1], dragEvent());
+    designer.drop({ path: [1] }, dragEvent());
     await settle(fixture);
     expect(designer.draft().fields.map((f) => f.type)).toEqual(['text', 'number', 'checkbox']);
   });
@@ -196,9 +196,89 @@ describe('FormDesignerComponent', () => {
     const before = JSON.stringify(designer.draft());
 
     designer.startNodeDrag([0], dragEvent());
-    designer.drop([0, 0], dragEvent());
+    designer.drop({ path: [0, 0] }, dragEvent());
     await settle(fixture);
     expect(JSON.stringify(designer.draft())).toBe(before);
+  });
+
+  it('drops a field INSIDE a container', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    designer.add(entry('panel'));
+    designer.select(null);
+
+    designer.startEntryDrag(entry('text'), dragEvent());
+    designer.drop({ path: [0, 0] }, dragEvent());
+    await settle(fixture);
+
+    const panel = designer.draft().fields[0] as ContainerField;
+    expect(panel.children.map((c) => c.type)).toEqual(['text']);
+  });
+
+  it('drops into a column and keeps the columns map valid', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    designer.add(entry('columns'));
+    designer.select(null);
+
+    // land in the SECOND column
+    designer.startEntryDrag(entry('text'), dragEvent());
+    designer.drop({ path: [0, 0], column: 1 }, dragEvent());
+    await settle(fixture);
+
+    const columns = designer.draft().fields[0] as ContainerField;
+    expect(columns.children).toHaveLength(1);
+    expect(columns.columns).toEqual([
+      { width: 6, children: [] },
+      { width: 6, children: [0] },
+    ]);
+    expect(designer.diagnostics()).toEqual([]);
+
+    // and a second field in the FIRST column keeps every index consistent
+    designer.startEntryDrag(entry('number'), dragEvent());
+    designer.drop({ path: [0, 0], column: 0 }, dragEvent());
+    await settle(fixture);
+    const updated = designer.draft().fields[0] as ContainerField;
+    expect(updated.children.map((c) => c.type)).toEqual(['number', 'text']);
+    expect(updated.columns).toEqual([
+      { width: 6, children: [0] },
+      { width: 6, children: [1] },
+    ]);
+    expect(designer.diagnostics()).toEqual([]);
+  });
+
+  it('translates its own texts through labels', async () => {
+    const fixture = TestBed.createComponent(FormDesignerComponent);
+    fixture.componentRef.setInput('labels', {
+      preview: 'Pré-visualizar',
+      workspace: 'Área de trabalho',
+      canvasEmpty: 'Arraste um campo para começar.',
+    });
+    fixture.detectChanges();
+    await settle(fixture);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Pré-visualizar');
+    expect(text).toContain('Área de trabalho');
+    expect(text).toContain('Arraste um campo para começar.');
+    // untouched entries keep the English default
+    expect(text).toContain('Import');
+  });
+
+  it('resizes a dock and persists the width', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    const start = designer.layout().leftWidth;
+
+    designer.startResize('left', { clientX: 100, preventDefault: () => {}, target: {} } as unknown as PointerEvent);
+    designer.onResizeMove({ clientX: 160 } as PointerEvent);
+    expect(designer.layout().leftWidth).toBe(start + 60);
+
+    // clamped to the allowed range
+    designer.onResizeMove({ clientX: 2000 } as PointerEvent);
+    expect(designer.layout().leftWidth).toBe(520);
+
+    designer.endResize();
+    expect(localStorage.getItem('mform-designer-layout')).toContain('"leftWidth":520');
   });
 
   it('saves a subtree as a reusable block and re-inserts it with fresh keys', async () => {

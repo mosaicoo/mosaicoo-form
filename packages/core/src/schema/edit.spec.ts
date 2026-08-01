@@ -72,6 +72,57 @@ describe('schema edit operations', () => {
     expect((next.fields[1] as ContainerField).children.map((c) => c.key)).toEqual(['a', 'b']);
   });
 
+  it('keeps the columns map consistent on insert, remove and move', () => {
+    const withColumns: FormSchema = {
+      version: 1,
+      fields: [
+        {
+          kind: 'container', key: 'cols', type: 'columns', dataScope: 'inherit',
+          children: [
+            { kind: 'input', key: 'a', type: 'text', dataType: 'string' },
+            { kind: 'input', key: 'b', type: 'text', dataType: 'string' },
+          ],
+          columns: [
+            { width: 6, children: [0] },
+            { width: 6, children: [1] },
+          ],
+        },
+      ],
+    };
+    const columnsOf = (schema: FormSchema) => (schema.fields[0] as ContainerField).columns;
+
+    // remove: the surviving child keeps its column, no dangling index
+    const removed = removeNode(withColumns, [0, 0]);
+    expect((removed.fields[0] as ContainerField).children.map((c) => c.key)).toEqual(['b']);
+    expect(columnsOf(removed)).toEqual([
+      { width: 6, children: [] },
+      { width: 6, children: [0] },
+    ]);
+
+    // insert into an explicit column
+    const node: InputField = { kind: 'input', key: 'c', type: 'text', dataType: 'string' };
+    const inserted = insertNode(withColumns, [0, 2], node, { column: 0 });
+    expect(columnsOf(inserted)).toEqual([
+      { width: 6, children: [0, 2] },
+      { width: 6, children: [1] },
+    ]);
+
+    // insert without a column: the column owning that position takes it
+    const implicit = insertNode(withColumns, [0, 1], node);
+    expect(columnsOf(implicit)).toEqual([
+      { width: 6, children: [0] },
+      { width: 6, children: [1, 2] },
+    ]);
+
+    // move across columns keeps every index valid
+    const moved = moveNode(withColumns, [0, 0], [0, 1], { column: 1 });
+    expect((moved.fields[0] as ContainerField).children.map((c) => c.key)).toEqual(['b', 'a']);
+    expect(columnsOf(moved)).toEqual([
+      { width: 6, children: [] },
+      { width: 6, children: [0, 1] },
+    ]);
+  });
+
   it('generates unique keys from a base name', () => {
     expect(generateKey(base, 'email')).toBe('email');
     expect(generateKey(base, 'name')).toBe('name-2');
