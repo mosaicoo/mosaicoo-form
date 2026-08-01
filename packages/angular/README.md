@@ -39,6 +39,25 @@ export class MyPage {}
   the form adopts your design system; override `[labels]` and `[messages]`
   to localize.
 
+## Extending
+
+```ts
+// Register custom field components and your HTTP transport once:
+bootstrapApplication(App, {
+  providers: [
+    provideMosaicooForm({
+      components: { signature: SignatureFieldComponent }, // new or overridden types
+      remoteFetcher: (url) => api.get(url),               // auth/caching stay yours
+    }),
+  ],
+});
+```
+
+A registered component receives `field`, `engine`, `path` and `tick` as signal
+inputs and talks to the form exclusively through the engine
+(`engine.getValue/setValue/markTouched`) — validation, conditional visibility
+and events keep working with no extra wiring.
+
 ## Theming example
 
 ```css

@@ -1,6 +1,6 @@
 {
   "name": "@mosaicoo/form-angular",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Angular renderer for Mosaicoo Form: accessible, token-themable dynamic forms with wizard mode and host-provided dynamic options",
   "license": "MIT",
   "author": "Mosaicoo",
@@ -29,7 +29,7 @@
     "@angular/core": "^21.0.0"
   },
   "dependencies": {
-    "@mosaicoo/form-core": "^0.1.0",
+    "@mosaicoo/form-core": "^0.2.0",
     "tslib": "^2.3.0"
   },
   "sideEffects": false

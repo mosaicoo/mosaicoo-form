@@ -63,6 +63,13 @@ export type OptionsProviderFn = (
 /** Named providers the host supplies to resolve `provider` options sources. */
 export type OptionsProviderRegistry = Record<string, OptionsProviderFn>;
 
+/**
+ * Host-supplied transport for `remote` options sources. Lets the host apply
+ * its own authentication, base URLs, caching and error policy — the library
+ * never owns HTTP concerns. Must resolve to the raw response body (JSON).
+ */
+export type RemoteOptionsFetcher = (url: string) => Promise<unknown>;
+
 /** Declarative validation rule attached to an input field. */
 export type ValidatorSpec =
   | { type: 'required'; message?: string }

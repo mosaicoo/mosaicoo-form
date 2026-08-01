@@ -14,10 +14,22 @@ export type {
   OptionsProviderRegistry,
   OptionsRequest,
   OptionsSource,
+  RemoteOptionsFetcher,
   StaticField,
   ValidatorSpec,
 } from './schema/types.js';
 export { collectInputs, findByPath, walkSchema, type WalkEntry } from './schema/walk.js';
+export {
+  isValidSchema,
+  validateSchema,
+  type SchemaDiagnostic,
+} from './schema/validate-schema.js';
+export {
+  CURRENT_SCHEMA_VERSION,
+  migrateSchema,
+  SchemaVersionError,
+  type MigrationResult,
+} from './schema/migrate.js';
 
 // Engine
 export {

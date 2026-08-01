@@ -24,8 +24,8 @@ jobs:
       - name: Build (core + angular)
         run: npm run build
 
-      - name: Testes do core
-        run: npm run test:core
+      - name: Testes (core + renderer)
+        run: npm test
 
       - name: Gate de saúde dos pacotes
         run: npm run health-gate

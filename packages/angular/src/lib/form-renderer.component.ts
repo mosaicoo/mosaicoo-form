@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ViewEncapsulation,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -265,11 +267,13 @@ export class FormRendererComponent {
     );
   }
 
+  private readonly documentRef = inject(DOCUMENT);
+
   private focusFirstError(errors: FieldError[]): void {
     const first = errors[0];
     if (!first) return;
     const id = `mform-${first.path.replace(/\./g, '-')}`;
     // Focus after the view updated with the error states.
-    queueMicrotask(() => document.getElementById(id)?.focus());
+    queueMicrotask(() => this.documentRef.getElementById(id)?.focus());
   }
 }

@@ -1,12 +1,15 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   ViewEncapsulation,
   computed,
   effect,
+  inject,
   input,
   signal,
   untracked,
+  type Type,
 } from '@angular/core';
 import type {
   ContainerField,
@@ -17,6 +20,7 @@ import type {
   OptionsProviderRegistry,
   StaticField,
 } from '@mosaicoo/form-core';
+import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
 
 /**
  * Renders one schema node (input, container or static) and recurses into
@@ -29,6 +33,7 @@ import type {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   host: { class: 'mform-node' },
+  imports: [NgComponentOutlet],
   template: `
     @let n = node();
     @if (visible()) {
@@ -135,7 +140,12 @@ import type {
           }
         }
         @case ('input') {
-          @if (field().type !== 'hidden') {
+          @if (customComponent(); as custom) {
+            <ng-container
+              [ngComponentOutlet]="custom"
+              [ngComponentOutletInputs]="customInputs()"
+            />
+          } @else if (field().type !== 'hidden') {
             <div class="mform-field" [class.has-error]="errors().length > 0">
               @if (field().type !== 'checkbox') {
                 <label class="mform-label" [attr.for]="controlId()">
@@ -300,10 +310,38 @@ export class FormNodeComponent {
 
   readonly activeTab = signal(0);
 
+  /** DI-registered custom field components (maps merge; later wins). */
+  private readonly componentMaps = inject(MFORM_FIELD_COMPONENTS, { optional: true });
+  /** Host transport for remote options; plain fetch when absent. */
+  private readonly remoteFetcher = inject(MFORM_REMOTE_FETCHER, { optional: true });
+
+  /** Custom component registered for this field type, if any. */
+  customComponent(): Type<unknown> | null {
+    const node = this.node();
+    if (node.kind !== 'input' || !this.componentMaps) return null;
+    for (let i = this.componentMaps.length - 1; i >= 0; i--) {
+      const match = this.componentMaps[i]?.[node.type];
+      if (match) return match;
+    }
+    return null;
+  }
+
+  /** Inputs handed to a custom component (MformFieldComponent contract). */
+  customInputs(): Record<string, unknown> {
+    return {
+      field: this.field(),
+      engine: this.engine(),
+      path: this.path(),
+      tick: this.tick(),
+    };
+  }
+
   /** Options resolved from a dynamic source (provider or remote URL). */
   private readonly resolvedOptions = signal<FieldOption[] | null>(null);
   /** Snapshot of the observed refresh source at the last resolution. */
   private lastRefreshKey: string | null = null;
+  /** Discards resolutions that arrive after a newer request started. */
+  private optionsRequestSeq = 0;
 
   constructor() {
     effect(() => {
@@ -326,20 +364,29 @@ export class FormNodeComponent {
           : JSON.stringify(engine.getValue(source.refreshOn) ?? null);
       if (refreshKey === this.lastRefreshKey) return;
       this.lastRefreshKey = refreshKey;
+      // Stale-response guard: only the latest request may write options.
+      const requestId = ++this.optionsRequestSeq;
+      const apply = (options: FieldOption[]) => {
+        if (requestId === this.optionsRequestSeq) this.resolvedOptions.set(options);
+      };
       if (source.type === 'provider') {
         const provider = registry[source.name];
         if (!provider) return; // no provider: static options/fallback stand
         Promise.resolve(
           provider({ field: node, path, data: engine.getData(), args: source.args }),
         )
-          .then((options) => this.resolvedOptions.set(options))
+          .then(apply)
           .catch(() => {}); // provider failure keeps the static fallback
       } else {
-        fetch(source.url)
-          .then((response) => (response.ok ? response.json() : []))
-          .then((list: Array<Record<string, unknown>>) =>
-            this.resolvedOptions.set(
-              (Array.isArray(list) ? list : []).map((item) => ({
+        // The host's transport (auth, base URL, caching) when registered via
+        // provideMosaicooForm; plain fetch as the zero-config default.
+        const request = this.remoteFetcher
+          ? this.remoteFetcher(source.url)
+          : fetch(source.url).then((response) => (response.ok ? response.json() : []));
+        request
+          .then((list) =>
+            apply(
+              (Array.isArray(list) ? (list as Array<Record<string, unknown>>) : []).map((item) => ({
                 label: String(item[source.labelKey ?? 'label'] ?? item[source.valueKey ?? 'value'] ?? ''),
                 value: (item[source.valueKey ?? 'value'] ?? '') as FieldOption['value'],
               })),

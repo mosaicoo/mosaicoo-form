@@ -1,2 +1,18 @@
+/*
+ * Runtime entry point of @mosaicoo/form-angular.
+ *
+ * Architectural note: this primary entry stays runtime-only. Authoring
+ * tooling (the visual designer) will ship as a SECONDARY entry point
+ * (`@mosaicoo/form-angular/designer`) so applications that only render
+ * forms never load authoring code — a requirement for federated hosts.
+ */
 export { FormRendererComponent } from './lib/form-renderer.component.js';
 export { FormNodeComponent } from './lib/form-node.component.js';
+export {
+  MFORM_FIELD_COMPONENTS,
+  MFORM_REMOTE_FETCHER,
+  provideMosaicooForm,
+  type FieldComponentMap,
+  type MformFieldComponent,
+  type MosaicooFormConfig,
+} from './lib/providers.js';

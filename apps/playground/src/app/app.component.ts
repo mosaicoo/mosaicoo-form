@@ -67,6 +67,7 @@ const EXAMPLE_FORM = {
         { type: 'phoneNumber', key: 'number', label: 'Número', input: true, validate: { required: true } },
       ],
     },
+    { type: 'tags', key: 'interesses', label: 'Interesses (componente custom do host)', input: true },
     { type: 'checkbox', key: 'terms', label: 'Aceito os termos', input: true, validate: { required: true } },
     { type: 'button', key: 'submit', label: 'Enviar', action: 'submit', input: true },
   ],
