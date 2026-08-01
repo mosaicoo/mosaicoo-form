@@ -10,6 +10,10 @@ export type {
   FormSchema,
   FormSettings,
   InputField,
+  OptionsProviderFn,
+  OptionsProviderRegistry,
+  OptionsRequest,
+  OptionsSource,
   StaticField,
   ValidatorSpec,
 } from './schema/types.js';

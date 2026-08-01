@@ -51,7 +51,16 @@ interface LegacyComponent {
   errorLabel?: string;
   conditional?: { show?: boolean | string | null; when?: string | null; eq?: unknown };
   customConditional?: string;
-  data?: { values?: Array<{ label?: string; value?: unknown }> };
+  customDefaultValue?: string;
+  calculateValue?: string;
+  dataSrc?: string;
+  valueProperty?: string;
+  data?: {
+    values?: Array<{ label?: string; value?: unknown }>;
+    url?: string;
+    custom?: string;
+    json?: unknown;
+  };
   values?: Array<{ label?: string; value?: unknown }>;
   components?: LegacyComponent[];
   columns?: Array<{ width?: number; components?: LegacyComponent[] }>;
@@ -290,6 +299,19 @@ export class LegacyImporter implements FormImporter {
       });
       const options = this.convertOptions(component);
       if (options) input.options = options;
+      this.applyOptionsSource(component, input, warnings);
+      if (component.customDefaultValue || component.calculateValue) {
+        warnings.push({
+          code: 'unsupported-value-script',
+          message:
+            'Scripted default/calculated value was not imported; supply it via initial data.',
+          source: key,
+        });
+        input.props = {
+          ...(input.props ?? {}),
+          valueScript: component.customDefaultValue ?? component.calculateValue,
+        };
+      }
       if (type === 'email' && !input.validators?.some((v) => v.type === 'email')) {
         input.validators = [...(input.validators ?? []), { type: 'email' }];
       }
@@ -402,6 +424,47 @@ export class LegacyImporter implements FormImporter {
       label: String(v.label ?? v.value ?? ''),
       value: (v.value ?? '') as FieldOption['value'],
     }));
+  }
+
+  /**
+   * Maps dynamic option sources. Stored scripts are never executed: they
+   * become a named provider contract the host fulfills, with the original
+   * script preserved (props.optionsScript) for reference during migration.
+   */
+  private applyOptionsSource(
+    component: LegacyComponent,
+    input: InputField,
+    warnings: ImportWarning[],
+  ): void {
+    const dataSrc = component.dataSrc;
+    if (!dataSrc || dataSrc === 'values') return;
+
+    if (dataSrc === 'json' && Array.isArray(component.data?.json)) {
+      input.options = (component.data.json as Array<Record<string, unknown>>).map((item) => ({
+        label: String(item['label'] ?? item['value'] ?? ''),
+        value: (item['value'] ?? '') as FieldOption['value'],
+      }));
+      return;
+    }
+    if (dataSrc === 'url' && component.data?.url) {
+      input.optionsSource = {
+        type: 'remote',
+        url: component.data.url,
+        ...(component.valueProperty ? { valueKey: component.valueProperty } : {}),
+      };
+      return;
+    }
+    // 'custom', 'resource' and anything else script/backend-specific become a
+    // host-provider contract keyed by the field key.
+    input.optionsSource = { type: 'provider', name: input.key };
+    if (component.data?.custom) {
+      input.props = { ...(input.props ?? {}), optionsScript: component.data.custom };
+    }
+    warnings.push({
+      code: 'dynamic-options',
+      message: `Options of "${input.key}" are ${dataSrc}-driven in the source; register an options provider named "${input.key}" on the renderer.`,
+      source: input.key,
+    });
   }
 
   private keyCounter = 0;

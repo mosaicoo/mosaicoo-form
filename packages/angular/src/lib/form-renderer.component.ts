@@ -16,6 +16,7 @@ import {
   type FormEngine,
   type FormSchema,
   type ImportWarning,
+  type OptionsProviderRegistry,
   type SubmitResult,
 } from '@mosaicoo/form-core';
 import { FormNodeComponent } from './form-node.component.js';
@@ -49,7 +50,7 @@ import { FormNodeComponent } from './form-node.component.js';
           </div>
         }
         @for (node of engine.schema.fields; track node.key) {
-          <mform-node [node]="node" [engine]="engine" [tick]="tick()" />
+          <mform-node [node]="node" [engine]="engine" [tick]="tick()" [providers]="optionsProviders()" />
         }
       </form>
     }
@@ -62,6 +63,8 @@ export class FormRendererComponent {
   readonly source = input<unknown>(null);
   /** Initial data merged over schema defaults. */
   readonly initialData = input<Record<string, unknown> | null>(null);
+  /** Named providers resolving `optionsSource: provider` fields. */
+  readonly optionsProviders = input<OptionsProviderRegistry>({});
 
   /** Fired on submit; `ok` is false when validation failed. */
   readonly submitted = output<SubmitResult>();

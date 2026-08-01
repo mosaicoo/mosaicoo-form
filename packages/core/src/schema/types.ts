@@ -24,6 +24,32 @@ export interface FieldOption {
   value: string | number | boolean;
 }
 
+/**
+ * Dynamic source for a choice field's options — the declarative replacement
+ * for script-populated lists. `remote` fetches a URL returning an array;
+ * `provider` calls a named function the HOST registers (authenticated APIs,
+ * caching, tenant-aware catalogs). The engine never evaluates stored code.
+ */
+export type OptionsSource =
+  | { type: 'remote'; url: string; labelKey?: string; valueKey?: string }
+  | { type: 'provider'; name: string; args?: Record<string, unknown> };
+
+/** Request handed to a host-registered options provider. */
+export interface OptionsRequest {
+  field: InputField;
+  path: string;
+  /** Snapshot of the form data at resolution time. */
+  data: Record<string, unknown>;
+  args?: Record<string, unknown>;
+}
+
+export type OptionsProviderFn = (
+  request: OptionsRequest,
+) => Promise<FieldOption[]> | FieldOption[];
+
+/** Named providers the host supplies to resolve `provider` options sources. */
+export type OptionsProviderRegistry = Record<string, OptionsProviderFn>;
+
 /** Declarative validation rule attached to an input field. */
 export type ValidatorSpec =
   | { type: 'required'; message?: string }
@@ -82,6 +108,8 @@ export interface InputField extends BaseField {
   defaultValue?: unknown;
   /** Choice list for select/radio/checkbox-group style fields. */
   options?: FieldOption[];
+  /** Dynamic options source; when resolved, takes precedence over `options`. */
+  optionsSource?: OptionsSource;
   /** Accepts multiple values (renders/collects an array). */
   multiple?: boolean;
   validators?: ValidatorSpec[];

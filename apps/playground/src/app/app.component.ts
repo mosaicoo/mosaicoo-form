@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { FormRendererComponent } from '@mosaicoo/form-angular';
-import type { SubmitResult } from '@mosaicoo/form-core';
+import type { FieldOption, OptionsProviderRegistry, SubmitResult } from '@mosaicoo/form-core';
 
 interface PlaygroundConfig {
   apiUrl: string;
@@ -120,6 +120,7 @@ const EXAMPLE_FORM = {
             <h2>{{ selected()?.formName || 'exemplo' }}</h2>
             <mform-renderer
               [source]="source()"
+              [optionsProviders]="optionsProviders"
               (submitted)="onSubmitted($event)"
               (valueChanged)="lastData.set($event)"
             />
@@ -229,5 +230,49 @@ export class AppComponent implements OnInit {
   onSubmitted(result: SubmitResult): void {
     this.lastResult.set(result);
     if (result.ok) this.lastData.set(result.data);
+  }
+
+  // -- options providers ----------------------------------------------------
+  // Substituem os scripts embutidos do acervo: o host resolve as listas
+  // dinâmicas com chamada autenticada própria (aqui, o catálogo /Feature).
+
+  private featureCatalog: Array<Record<string, unknown>> | null = null;
+
+  readonly optionsProviders: OptionsProviderRegistry = {
+    featureGroup: async () => {
+      const catalog = await this.loadFeatureCatalog();
+      const groups = new Set<string>();
+      for (const feature of catalog) {
+        const group = String(feature['featureGroup'] ?? feature['FeatureGroup'] ?? '');
+        if (group) groups.add(group);
+      }
+      return [...groups].map((group) => ({ label: group, value: group }));
+    },
+    name: async (): Promise<FieldOption[]> => {
+      const catalog = await this.loadFeatureCatalog();
+      return catalog.map((feature) => {
+        const group = String(feature['featureGroup'] ?? feature['FeatureGroup'] ?? '');
+        const name = String(feature['name'] ?? feature['Name'] ?? '');
+        const display = String(feature['displayName'] ?? feature['DisplayName'] ?? name);
+        return { label: `${group} · ${display}`, value: name };
+      });
+    },
+  };
+
+  private async loadFeatureCatalog(): Promise<Array<Record<string, unknown>>> {
+    if (this.featureCatalog) return this.featureCatalog;
+    const config = this.config();
+    const token = this.token();
+    if (!config || !token) return [];
+    try {
+      const response = await fetch(`${config.apiUrl}/Feature`, {
+        headers: { 'X-Api-Key': config.apiKey, Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return [];
+      this.featureCatalog = (await response.json()) as Array<Record<string, unknown>>;
+      return this.featureCatalog;
+    } catch {
+      return [];
+    }
   }
 }

@@ -287,6 +287,78 @@ describe('LegacyImporter', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('maps script-driven options to a host-provider contract without executing code', () => {
+    const { schema, warnings } = importer.import({
+      components: [
+        {
+          type: 'select',
+          key: 'featureGroup',
+          label: 'Group',
+          input: true,
+          dataSrc: 'custom',
+          refreshOn: 'data',
+          data: { custom: 'values = fetchSomething();' },
+        },
+      ],
+    });
+    const select = schema.fields[0] as InputField;
+    expect(select.optionsSource).toEqual({ type: 'provider', name: 'featureGroup' });
+    expect(select.props?.['optionsScript']).toContain('fetchSomething');
+    expect(warnings).toContainEqual(
+      expect.objectContaining({ code: 'dynamic-options', source: 'featureGroup' }),
+    );
+  });
+
+  it('maps url and json option sources declaratively', () => {
+    const { schema } = importer.import({
+      components: [
+        {
+          type: 'select',
+          key: 'city',
+          input: true,
+          dataSrc: 'url',
+          data: { url: 'https://api.example.com/cities' },
+          valueProperty: 'id',
+        },
+        {
+          type: 'select',
+          key: 'size',
+          input: true,
+          dataSrc: 'json',
+          data: { json: [{ label: 'Small', value: 's' }, { label: 'Large', value: 'l' }] },
+        },
+      ],
+    });
+    expect((schema.fields[0] as InputField).optionsSource).toEqual({
+      type: 'remote',
+      url: 'https://api.example.com/cities',
+      valueKey: 'id',
+    });
+    expect((schema.fields[1] as InputField).options).toEqual([
+      { label: 'Small', value: 's' },
+      { label: 'Large', value: 'l' },
+    ]);
+  });
+
+  it('flags scripted default values and preserves the script for migration', () => {
+    const { schema, warnings } = importer.import({
+      components: [
+        {
+          type: 'textfield',
+          key: '_id',
+          input: true,
+          hidden: true,
+          customDefaultValue: "value = data._id ? data._id.$oid : '';",
+        },
+      ],
+    });
+    const field = schema.fields[0] as InputField;
+    expect(field.props?.['valueScript']).toContain('$oid');
+    expect(warnings).toContainEqual(
+      expect.objectContaining({ code: 'unsupported-value-script', source: '_id' }),
+    );
+  });
+
   it('produces a schema the engine can run end-to-end', () => {
     const { schema } = importer.import(LEGACY_FIXTURE);
     const engine = createFormEngine(schema);

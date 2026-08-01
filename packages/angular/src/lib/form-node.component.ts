@@ -3,14 +3,18 @@ import {
   Component,
   ViewEncapsulation,
   computed,
+  effect,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import type {
   ContainerField,
   FieldNode,
+  FieldOption,
   FormEngine,
   InputField,
+  OptionsProviderRegistry,
   StaticField,
 } from '@mosaicoo/form-core';
 
@@ -52,7 +56,7 @@ import type {
                 @for (column of columns(); track $index) {
                   <div class="mform-column">
                     @for (child of column; track child.key) {
-                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [scope]="childScope()" />
+                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" />
                     }
                   </div>
                 }
@@ -77,7 +81,7 @@ import type {
                 @for (tab of container().children; track tab.key; let i = $index) {
                   @if (activeTab() === i) {
                     <div class="mform-tabpanel" role="tabpanel">
-                      <mform-node [node]="tab" [engine]="engine()" [tick]="tick()" [scope]="childScope()" [bare]="true" />
+                      <mform-node [node]="tab" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" [bare]="true" />
                     </div>
                   }
                 }
@@ -93,7 +97,7 @@ import type {
                     <div class="mform-grid-row" role="group" [attr.aria-label]="(container().label || container().key) + ' ' + (i + 1)">
                       <div class="mform-grid-fields">
                         @for (child of container().children; track child.key) {
-                          <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [scope]="rowScope(i)" />
+                          <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="rowScope(i)" />
                         }
                       </div>
                       <button
@@ -116,14 +120,14 @@ import type {
                   <header class="mform-panel-head">{{ container().label }}</header>
                   <div class="mform-panel-body">
                     @for (child of container().children; track child.key) {
-                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [scope]="childScope()" />
+                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" />
                     }
                   </div>
                 </section>
               } @else {
                 <div class="mform-group">
                   @for (child of container().children; track child.key) {
-                    <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [scope]="childScope()" />
+                    <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" />
                   }
                 </div>
               }
@@ -169,7 +173,7 @@ import type {
                     (blur)="touch()"
                   >
                     <option value="" [selected]="stringValue() === ''"></option>
-                    @for (option of field().options ?? []; track option.value) {
+                    @for (option of options(); track option.value) {
                       <option
                         [value]="option.value"
                         [selected]="stringValue() === '' + option.value"
@@ -181,7 +185,7 @@ import type {
                 }
                 @case ('radio') {
                   <div class="mform-choices" role="radiogroup" [attr.aria-label]="field().label || field().key">
-                    @for (option of field().options ?? []; track option.value) {
+                    @for (option of options(); track option.value) {
                       <label class="mform-check">
                         <input
                           type="radio"
@@ -218,7 +222,7 @@ import type {
                 }
                 @case ('checkbox-group') {
                   <div class="mform-choices" role="group" [attr.aria-label]="field().label || field().key">
-                    @for (option of field().options ?? []; track option.value) {
+                    @for (option of options(); track option.value) {
                       <label class="mform-check">
                         <input
                           type="checkbox"
@@ -291,8 +295,53 @@ export class FormNodeComponent {
   readonly scope = input<string>('');
   /** Suppresses the panel chrome (used when a tab already framed the child). */
   readonly bare = input<boolean>(false);
+  /** Host-registered providers for `optionsSource: provider` fields. */
+  readonly providers = input<OptionsProviderRegistry>({});
 
   readonly activeTab = signal(0);
+
+  /** Options resolved from a dynamic source (provider or remote URL). */
+  private readonly resolvedOptions = signal<FieldOption[] | null>(null);
+
+  constructor() {
+    effect(() => {
+      const node = this.node();
+      const registry = this.providers();
+      if (node.kind !== 'input' || !node.optionsSource) {
+        this.resolvedOptions.set(null);
+        return;
+      }
+      const source = node.optionsSource;
+      const engine = untracked(() => this.engine());
+      const path = untracked(() => this.path());
+      if (source.type === 'provider') {
+        const provider = registry[source.name];
+        if (!provider) return; // no provider: static options/fallback stand
+        Promise.resolve(
+          provider({ field: node, path, data: engine.getData(), args: source.args }),
+        )
+          .then((options) => this.resolvedOptions.set(options))
+          .catch(() => {}); // provider failure keeps the static fallback
+      } else {
+        fetch(source.url)
+          .then((response) => (response.ok ? response.json() : []))
+          .then((list: Array<Record<string, unknown>>) =>
+            this.resolvedOptions.set(
+              (Array.isArray(list) ? list : []).map((item) => ({
+                label: String(item[source.labelKey ?? 'label'] ?? item[source.valueKey ?? 'value'] ?? ''),
+                value: (item[source.valueKey ?? 'value'] ?? '') as FieldOption['value'],
+              })),
+            ),
+          )
+          .catch(() => {});
+      }
+    });
+  }
+
+  /** Effective options: dynamically resolved first, static as fallback. */
+  options(): FieldOption[] {
+    return this.resolvedOptions() ?? this.field().options ?? [];
+  }
 
   // -- typed views of the node ---------------------------------------------
 
