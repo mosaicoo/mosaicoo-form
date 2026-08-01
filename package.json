@@ -5,18 +5,33 @@
   "description": "Mosaicoo Form — framework-agnostic form engine: build, validate and render dynamic forms at runtime",
   "license": "MIT",
   "workspaces": [
-    "packages/*",
-    "apps/*"
+    "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build:core && npm run build:angular",
+    "test": "npm run test:core",
     "test:core": "npm run test -w @mosaicoo/form-core",
-    "build:core": "npm run build -w @mosaicoo/form-core"
+    "build:core": "npm run build -w @mosaicoo/form-core",
+    "build:angular": "ng build form-angular",
+    "playground": "ng serve playground --port 4400"
+  },
+  "dependencies": {
+    "@angular/common": "^21.2.0",
+    "@angular/compiler": "^21.2.0",
+    "@angular/core": "^21.2.0",
+    "@angular/forms": "^21.2.0",
+    "@angular/platform-browser": "^21.2.0",
+    "@angular/router": "^21.2.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
   },
   "devDependencies": {
+    "@angular/build": "^21.2.0",
+    "@angular/cli": "^21.2.0",
+    "@angular/compiler-cli": "^21.2.0",
+    "ng-packagr": "^21.2.0",
     "typescript": "~5.9.2",
-    "vitest": "^3.2.4"
+    "vitest": "^4.0.8"
   },
   "engines": {
     "node": ">=20"

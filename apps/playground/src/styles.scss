@@ -1,0 +1,31 @@
+/* Playground chrome (a lib fica por conta do form-theme + tokens). */
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #f6f5fa;
+  color: #1f1b2e;
+}
+
+/*
+ * Demonstração da ponte de Design System do host:
+ * a classe .host-theme sobrescreve os tokens --mform-* e o form
+ * adota o visual "do produto" sem nenhuma mudança na lib.
+ */
+.host-theme {
+  --mform-font: Georgia, 'Times New Roman', serif;
+  --mform-primary: #0f766e;
+  --mform-primary-contrast: #ecfdf5;
+  --mform-focus: #14b8a6;
+  --mform-border: #99b8b4;
+  --mform-radius: 2px;
+  --mform-control-radius: 2px;
+  --mform-panel-head-bg: #0f766e;
+  --mform-panel-head-text: #ecfdf5;
+  --mform-text: #134e4a;
+  --mform-muted: #48706c;
+  --mform-danger: #b91c1c;
+}

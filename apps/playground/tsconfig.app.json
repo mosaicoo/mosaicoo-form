@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "../../out-tsc/app",
+    "baseUrl": "./",
+    "lib": ["ES2022", "dom"],
+    "types": [],
+    "declaration": false,
+    "declarationMap": false,
+    "paths": {
+      "@mosaicoo/form-angular": ["../../packages/angular/src/public-api.ts"],
+      "@mosaicoo/form-core": ["../../packages/core/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "angularCompilerOptions": {
+    "strictTemplates": true
+  }
+}

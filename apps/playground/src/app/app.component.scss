@@ -1,0 +1,124 @@
+:host { display: block; height: 100%; }
+
+.shell {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 100vh;
+}
+
+.sidebar {
+  background: #1f1b2e;
+  color: #eceafd;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  h1 { font-size: 18px; margin: 0; }
+  .tagline { margin: 0; font-size: 12px; color: #a79fd0; }
+
+  .login {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    input {
+      font: inherit;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #423a5e;
+      background: #2a2440;
+      color: inherit;
+    }
+
+    button {
+      font: inherit;
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      background: #6d4bd0;
+      color: #fff;
+      cursor: pointer;
+    }
+  }
+
+  .form-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+
+    button {
+      text-align: left;
+      font: inherit;
+      font-size: 13px;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 6px;
+      background: none;
+      color: #cfc9ec;
+      cursor: pointer;
+
+      &:hover { background: #2a2440; }
+      &.is-active { background: #6d4bd0; color: #fff; }
+    }
+  }
+
+  .example {
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 10px;
+    border: 1px dashed #6d4bd0;
+    border-radius: 6px;
+    background: none;
+    color: #cfc9ec;
+    cursor: pointer;
+  }
+
+  .theme-toggle {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #a79fd0;
+    cursor: pointer;
+  }
+
+  .error { color: #ff8fa3; font-size: 12px; margin: 0; }
+}
+
+.stage {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 980px;
+
+  .card {
+    background: #fff;
+    border: 1px solid #d9d5e6;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 8px 28px rgb(31 27 46 / 6%);
+
+    h2 { margin: 0 0 18px; font-size: 18px; }
+    h3 { margin: 0 0 8px; font-size: 14px; }
+  }
+
+  .output {
+    pre {
+      margin: 0;
+      background: #f6f5fa;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      overflow-x: auto;
+    }
+
+    .ok { color: #0f766e; }
+    .error { color: #c62842; }
+  }
+}
+
+.hint { font-size: 13px; color: #a79fd0; }

@@ -1,8 +1,12 @@
 node_modules/
 dist/
+out-tsc/
 coverage/
 *.log
 .DS_Store
 .angular/
 .vite/
 *.tsbuildinfo
+
+# runtime config with API credentials — never commit
+config.local.json

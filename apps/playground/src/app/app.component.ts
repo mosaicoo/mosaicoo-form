@@ -1,0 +1,233 @@
+import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
+import { JsonPipe } from '@angular/common';
+import { FormRendererComponent } from '@mosaicoo/form-angular';
+import type { SubmitResult } from '@mosaicoo/form-core';
+
+interface PlaygroundConfig {
+  apiUrl: string;
+  apiKey: string;
+}
+
+interface FormEntry {
+  id?: string;
+  formName: string;
+  view: string;
+  form: string;
+}
+
+/** Exemplo local para uso sem API (exercita os principais tipos de campo). */
+const EXAMPLE_FORM = {
+  display: 'form',
+  components: [
+    {
+      type: 'columns',
+      key: 'cols',
+      columns: [
+        {
+          width: 6,
+          components: [
+            { type: 'textfield', key: 'name', label: 'Nome', input: true, validate: { required: true, minLength: 3 } },
+          ],
+        },
+        {
+          width: 6,
+          components: [
+            { type: 'email', key: 'email', label: 'E-mail', input: true, validate: { required: true } },
+          ],
+        },
+      ],
+    },
+    {
+      type: 'select',
+      key: 'plan',
+      label: 'Plano',
+      input: true,
+      data: { values: [{ label: 'Básico', value: 'basic' }, { label: 'Pro', value: 'pro' }] },
+    },
+    {
+      type: 'textfield',
+      key: 'proCode',
+      label: 'Código Pro',
+      input: true,
+      validate: { required: true },
+      conditional: { show: true, when: 'plan', eq: 'pro' },
+    },
+    {
+      type: 'datagrid',
+      key: 'phones',
+      label: 'Telefones',
+      input: true,
+      components: [
+        { type: 'textfield', key: 'label', label: 'Identificação', input: true },
+        { type: 'phoneNumber', key: 'number', label: 'Número', input: true, validate: { required: true } },
+      ],
+    },
+    { type: 'checkbox', key: 'terms', label: 'Aceito os termos', input: true, validate: { required: true } },
+    { type: 'button', key: 'submit', label: 'Enviar', action: 'submit', input: true },
+  ],
+};
+
+@Component({
+  selector: 'app-root',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormRendererComponent, JsonPipe],
+  styleUrl: './app.component.scss',
+  template: `
+    <div class="shell">
+      <aside class="sidebar">
+        <h1>Mosaicoo Form</h1>
+        <p class="tagline">Playground do renderer</p>
+
+        @if (!config()) {
+          <p class="hint">
+            Sem <code>config.local.json</code> — modo offline com o form de exemplo.
+          </p>
+        } @else if (!token()) {
+          <form class="login" (submit)="login($event)">
+            <input name="email" type="email" placeholder="E-mail" required [value]="email()" (input)="email.set(asValue($event))" />
+            <input name="password" type="password" placeholder="Senha" required [value]="password()" (input)="password.set(asValue($event))" />
+            <button type="submit" [disabled]="busy()">Entrar</button>
+            @if (loginError()) {
+              <p class="error">{{ loginError() }}</p>
+            }
+          </form>
+        } @else {
+          <nav class="form-list">
+            @for (entry of forms(); track entry.formName) {
+              <button
+                type="button"
+                [class.is-active]="selected()?.formName === entry.formName"
+                (click)="select(entry)"
+              >
+                {{ entry.formName }}
+              </button>
+            } @empty {
+              <p class="hint">Nenhum form com view=FORM na API.</p>
+            }
+          </nav>
+        }
+
+        <button type="button" class="example" (click)="selectExample()">Form de exemplo</button>
+        <label class="theme-toggle">
+          <input type="checkbox" [checked]="hostTheme()" (change)="hostTheme.set(!hostTheme())" />
+          Tema do host (ponte de DS)
+        </label>
+      </aside>
+
+      <main class="stage" [class.host-theme]="hostTheme()">
+        @if (source() !== null) {
+          <div class="card">
+            <h2>{{ selected()?.formName || 'exemplo' }}</h2>
+            <mform-renderer
+              [source]="source()"
+              (submitted)="onSubmitted($event)"
+              (valueChanged)="lastData.set($event)"
+            />
+          </div>
+          <div class="card output">
+            <h3>Dados</h3>
+            <pre>{{ lastData() | json }}</pre>
+            @if (lastResult(); as result) {
+              <h3>Último submit</h3>
+              <p [class.ok]="result.ok" [class.error]="!result.ok">
+                {{ result.ok ? 'válido ✓' : result.errors.length + ' erro(s)' }}
+              </p>
+            }
+          </div>
+        } @else {
+          <p class="hint">Selecione um formulário ao lado.</p>
+        }
+      </main>
+    </div>
+  `,
+})
+export class AppComponent implements OnInit {
+  readonly config = signal<PlaygroundConfig | null>(null);
+  readonly token = signal<string | null>(sessionStorage.getItem('mform-token'));
+  readonly email = signal('');
+  readonly password = signal('');
+  readonly busy = signal(false);
+  readonly loginError = signal('');
+  readonly forms = signal<FormEntry[]>([]);
+  readonly selected = signal<FormEntry | null>(null);
+  readonly source = signal<unknown>(null);
+  readonly lastData = signal<Record<string, unknown>>({});
+  readonly lastResult = signal<SubmitResult | null>(null);
+  readonly hostTheme = signal(false);
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const response = await fetch('config.local.json');
+      if (response.ok) {
+        this.config.set((await response.json()) as PlaygroundConfig);
+        if (this.token()) await this.loadForms();
+      }
+    } catch {
+      /* modo offline */
+    }
+    if (this.source() === null) this.selectExample();
+  }
+
+  asValue(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
+  async login(event: Event): Promise<void> {
+    event.preventDefault();
+    const config = this.config();
+    if (!config) return;
+    this.busy.set(true);
+    this.loginError.set('');
+    try {
+      const response = await fetch(`${config.apiUrl}/User/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Api-Key': config.apiKey },
+        body: JSON.stringify({ email: this.email(), password: this.password() }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const body = (await response.json()) as { token: string };
+      this.token.set(body.token);
+      sessionStorage.setItem('mform-token', body.token);
+      await this.loadForms();
+    } catch (error) {
+      this.loginError.set('Falha no login: ' + String(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private async loadForms(): Promise<void> {
+    const config = this.config();
+    const token = this.token();
+    if (!config || !token) return;
+    const response = await fetch(`${config.apiUrl}/CustomForm`, {
+      headers: { 'X-Api-Key': config.apiKey, Authorization: `Bearer ${token}` },
+    });
+    if (response.status === 401) {
+      this.token.set(null);
+      sessionStorage.removeItem('mform-token');
+      return;
+    }
+    const all = (await response.json()) as FormEntry[];
+    this.forms.set(all.filter((f) => f.view === 'FORM'));
+  }
+
+  select(entry: FormEntry): void {
+    this.selected.set(entry);
+    this.lastResult.set(null);
+    this.lastData.set({});
+    this.source.set(entry.form);
+  }
+
+  selectExample(): void {
+    this.selected.set(null);
+    this.lastResult.set(null);
+    this.lastData.set({});
+    this.source.set(EXAMPLE_FORM);
+  }
+
+  onSubmitted(result: SubmitResult): void {
+    this.lastResult.set(result);
+    if (result.ok) this.lastData.set(result.data);
+  }
+}
