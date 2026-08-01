@@ -156,6 +156,34 @@ describe('exportLegacyForm', () => {
     expect(parsed.components).toHaveLength(4);
   });
 
+  it('round-trips native features (calculate, mask, expression condition) via properties', () => {
+    const native = {
+      version: 1 as const,
+      fields: [
+        {
+          kind: 'input' as const, key: 'cpf', type: 'text', dataType: 'string' as const,
+          format: { mask: '000.000.000-00' },
+        },
+        {
+          kind: 'input' as const, key: 'total', type: 'currency', dataType: 'number' as const,
+          calculate: 'qty * price',
+        },
+        {
+          kind: 'input' as const, key: 'warn', type: 'text', dataType: 'string' as const,
+          conditional: { show: true, expression: 'total > 1000' },
+        },
+      ],
+    };
+    const legacy = exportLegacyForm(native) as { components: Array<Record<string, unknown>> };
+    expect(legacy.components[0]!['properties']).toMatchObject({ mformMask: '000.000.000-00' });
+    expect(legacy.components[1]!['properties']).toMatchObject({ mformCalculate: 'qty * price' });
+    expect(legacy.components[2]!['properties']).toMatchObject({ mformShowExpression: 'total > 1000' });
+    expect(legacy.components[2]).not.toHaveProperty('conditional');
+
+    const roundTripped = importer.import(legacy).schema;
+    expect(roundTripped.fields).toEqual(native.fields);
+  });
+
   it('round-trips a neq condition through show inversion', () => {
     const { schema } = importer.import({
       components: [

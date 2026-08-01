@@ -2,6 +2,12 @@ import type { Condition, FieldNode, FormSchema, InputField } from '../schema/typ
 import { collectInputs, walkSchema, type WalkEntry } from '../schema/walk.js';
 import { cloneDeep } from '../util/clone.js';
 import {
+  compileExpression,
+  evaluateExpression,
+  makeDataResolver,
+  type CompiledExpression,
+} from '../expression/expression.js';
+import {
   defaultMessageResolver,
   validateFieldValue,
   type FieldError,
@@ -14,6 +20,7 @@ export type EngineEvent =
   | { type: 'value-change'; path: string; value: unknown }
   | { type: 'touched'; path: string }
   | { type: 'validation'; errors: FieldError[] }
+  | { type: 'pending'; path: string; pending: boolean }
   | { type: 'reset' };
 
 export interface EngineOptions {
@@ -56,6 +63,12 @@ export class FormEngine {
     { node: InputField; path: string; parents: FieldNode[] }
   >;
 
+  /** Calculated fields: pattern path + compiled expression (bad ones skip). */
+  private readonly calculated: Array<{ path: string; expr: CompiledExpression }> = [];
+  /** Fields whose async validation is in flight. */
+  private readonly pendingPaths = new Set<string>();
+  private readonly asyncSeq = new Map<string, number>();
+
   constructor(schema: FormSchema, options: EngineOptions = {}) {
     this.schema = schema;
     this.options = options;
@@ -64,7 +77,16 @@ export class FormEngine {
       .filter((e): e is WalkEntry & { node: InputField } => e.node.kind === 'input')
       .map((e) => ({ node: e.node, path: e.path, parents: e.parents }));
     this.inputByPattern = new Map(this.inputEntries.map((e) => [e.path, e]));
+    for (const entry of this.inputEntries) {
+      if (!entry.node.calculate) continue;
+      try {
+        this.calculated.push({ path: entry.path, expr: compileExpression(entry.node.calculate) });
+      } catch {
+        /* invalid expressions are reported by validateSchema, not at runtime */
+      }
+    }
     this.data = this.buildInitialData(options.initialData);
+    this.recalculate();
     this.initialData = cloneDeep(this.data);
   }
 
@@ -82,6 +104,7 @@ export class FormEngine {
   setValue(path: string, value: unknown): void {
     writePath(this.data, path, value);
     this.dirtyPaths.add(path);
+    this.recalculate();
     this.emit({ type: 'value-change', path, value });
     // Re-validate only what already has errors so messages clear as the
     // user fixes them, without prematurely flagging untouched fields.
@@ -103,6 +126,7 @@ export class FormEngine {
       writePath(this.data, path, [row]);
     }
     this.dirtyPaths.add(path);
+    this.recalculate();
     this.emit({ type: 'value-change', path, value: readPath(this.data, path) });
   }
 
@@ -113,15 +137,30 @@ export class FormEngine {
     this.dirtyPaths.add(path);
     // Drop errors bound to the removed row; a full validate() re-indexes.
     this.errors = this.errors.filter((e) => !e.path.startsWith(`${path}.`));
+    this.recalculate();
     this.emit({ type: 'value-change', path, value: readPath(this.data, path) });
   }
 
   reset(data?: Record<string, unknown>): void {
     this.data = data ? this.buildInitialData(data) : cloneDeep(this.initialData);
+    this.recalculate();
     this.touchedPaths.clear();
     this.dirtyPaths.clear();
     this.errors = [];
     this.emit({ type: 'reset' });
+  }
+
+  /**
+   * Draft support: `snapshot()` captures the current data; `restore()` loads
+   * it back as a clean baseline (touched/dirty/errors cleared). Where drafts
+   * live — localStorage, API, database — is the host's decision.
+   */
+  snapshot(): Record<string, unknown> {
+    return this.getData();
+  }
+
+  restore(snapshot: Record<string, unknown>): void {
+    this.reset(snapshot);
   }
 
   // -- interaction state ----------------------------------------------------
@@ -251,6 +290,87 @@ export class FormEngine {
     return stepErrors;
   }
 
+  /** Whether async validation is in flight (for a path, or anywhere). */
+  isPending(path?: string): boolean {
+    return path ? this.pendingPaths.has(path) : this.pendingPaths.size > 0;
+  }
+
+  /**
+   * Validates one field including ASYNC custom validators. Sync errors apply
+   * immediately; async results patch in when they resolve (stale responses
+   * are discarded). Emits `pending` events around the async window.
+   */
+  validateFieldAsync(path: string): Promise<FieldError[]> {
+    const entry = this.inputByPattern.get(toPattern(path));
+    if (!entry) return Promise.resolve([]);
+    if (!this.isInputVisible(entry.node, entry.parents)) {
+      this.errors = this.errors.filter((e) => e.path !== path);
+      this.emit({ type: 'validation', errors: this.getErrors() });
+      return Promise.resolve([]);
+    }
+    const resolve = this.options.messages ?? defaultMessageResolver;
+    const asyncChecks: Array<Promise<FieldError | null>> = [];
+    const sync = validateFieldValue(entry.node, path, readPath(this.data, path), this.data, {
+      registry: this.options.validators,
+      messages: resolve,
+      onAsync: (spec, result) => {
+        asyncChecks.push(
+          result
+            .then((outcome) =>
+              outcome === true
+                ? null
+                : {
+                    path,
+                    rule: `custom:${spec.name}`,
+                    message:
+                      typeof outcome === 'string'
+                        ? outcome
+                        : resolve(`custom:${spec.name}`, entry.node, spec),
+                  },
+            )
+            .catch(() => null), // a failing service never blocks the user
+        );
+      },
+    });
+    this.errors = [...this.errors.filter((e) => e.path !== path), ...sync];
+    this.emit({ type: 'validation', errors: this.getErrors() });
+    if (asyncChecks.length === 0) return Promise.resolve(sync);
+
+    const seq = (this.asyncSeq.get(path) ?? 0) + 1;
+    this.asyncSeq.set(path, seq);
+    this.pendingPaths.add(path);
+    this.emit({ type: 'pending', path, pending: true });
+    return Promise.all(asyncChecks).then((results) => {
+      if (this.asyncSeq.get(path) !== seq) return this.getFieldErrors(path);
+      this.pendingPaths.delete(path);
+      this.emit({ type: 'pending', path, pending: false });
+      const asyncErrors = results.filter((error): error is FieldError => error !== null);
+      this.errors = [...this.errors.filter((e) => e.path !== path), ...sync, ...asyncErrors];
+      this.emit({ type: 'validation', errors: this.getErrors() });
+      return [...sync, ...asyncErrors];
+    });
+  }
+
+  /** `submit()` including async validators — resolves when everything settled. */
+  async submitAsync(): Promise<SubmitResult> {
+    this.errors = [];
+    const paths: string[] = [];
+    for (const { node, path, parents } of this.inputEntries) {
+      if (!this.isInputVisible(node, parents)) continue;
+      paths.push(...this.expandPattern(path));
+    }
+    await Promise.all(paths.map((path) => this.validateFieldAsync(path)));
+    const errors = this.getErrors();
+    const data = this.getData();
+    if (this.schema.settings?.clearOnHide) {
+      for (const { node, path, parents } of this.inputEntries) {
+        if (this.isInputVisible(node, parents)) continue;
+        for (const concrete of this.expandPattern(path)) deletePath(data, concrete);
+      }
+    }
+    return { ok: errors.length === 0, data, errors };
+  }
+
   /**
    * Validates and, when valid, returns the data ready for submission.
    * Values of hidden fields are stripped when `settings.clearOnHide`.
@@ -328,6 +448,51 @@ export class FormEngine {
     return row;
   }
 
+  /**
+   * Recomputes calculated fields (row-local paths resolve first inside
+   * array rows). Chained calculations settle within a few passes.
+   */
+  private recalculate(): void {
+    if (this.calculated.length === 0) return;
+    for (let pass = 0; pass < 3; pass++) {
+      let changed = false;
+      for (const calc of this.calculated) {
+        for (const concrete of this.expandPattern(calc.path)) {
+          const next = calc.expr(this.scopedResolver(concrete));
+          const current = readPath(this.data, concrete);
+          if (!Object.is(current, next)) {
+            writePath(this.data, concrete, next);
+            changed = true;
+            this.emit({ type: 'value-change', path: concrete, value: next });
+          }
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  /** Resolver for expressions at `concretePath`: innermost row wins, then root. */
+  private scopedResolver(concretePath: string): (path: string) => unknown {
+    const segments = concretePath.split('.');
+    const scopes: Array<Record<string, unknown>> = [];
+    for (let i = segments.length - 1; i > 0; i--) {
+      if (!/^\d+$/.test(segments[i]!)) continue;
+      const row = readPath(this.data, segments.slice(0, i + 1).join('.'));
+      if (row !== null && typeof row === 'object' && !Array.isArray(row)) {
+        scopes.push(row as Record<string, unknown>);
+      }
+    }
+    scopes.push(this.data);
+    const resolvers = scopes.map((scope) => makeDataResolver(scope));
+    return (path) => {
+      for (const resolve of resolvers) {
+        const value = resolve(path);
+        if (value !== null) return value;
+      }
+      return null;
+    };
+  }
+
   /** Expands `*` segments of a path pattern against the current data. */
   private expandPattern(pattern: string): string[] {
     if (!pattern.includes('*')) return [pattern];
@@ -372,6 +537,15 @@ export function evaluateCondition(
   condition: Condition,
   data: Record<string, unknown>,
 ): boolean {
+  if ('expression' in condition) {
+    let matches: boolean;
+    try {
+      matches = Boolean(evaluateExpression(condition.expression, data));
+    } catch {
+      matches = true; // a broken expression must never hide data silently
+    }
+    return condition.show ? matches : !matches;
+  }
   const observed = readPath(data, condition.field);
   let matches: boolean;
   if (

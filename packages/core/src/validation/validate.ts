@@ -10,12 +10,16 @@ export interface FieldError {
   message: string;
 }
 
-/** Signature of a registered custom validator. */
+/**
+ * Signature of a registered custom validator. Returning a Promise makes the
+ * rule ASYNC: it is skipped by the synchronous pass and resolved through
+ * `FormEngine.validateFieldAsync`/`submitAsync` (with pending-state events).
+ */
 export type CustomValidatorFn = (
   value: unknown,
   args: Record<string, unknown>,
   context: { field: InputField; path: string; data: Record<string, unknown> },
-) => boolean | string;
+) => boolean | string | Promise<boolean | string>;
 
 /** Registry of custom validators referenced by `{ type: 'custom', name }`. */
 export type ValidatorRegistry = Record<string, CustomValidatorFn>;
@@ -77,7 +81,15 @@ export function validateFieldValue(
   path: string,
   value: unknown,
   data: Record<string, unknown>,
-  options?: { registry?: ValidatorRegistry; messages?: MessageResolver },
+  options?: {
+    registry?: ValidatorRegistry;
+    messages?: MessageResolver;
+    /** Receives async custom-validator promises (excluded from the sync result). */
+    onAsync?: (
+      spec: Extract<ValidatorSpec, { type: 'custom' }>,
+      result: Promise<boolean | string>,
+    ) => void;
+  },
 ): FieldError[] {
   const specs = field.validators ?? [];
   const resolve = options?.messages ?? defaultMessageResolver;
@@ -128,6 +140,14 @@ export function validateFieldValue(
         const fn = options?.registry?.[spec.name];
         if (!fn) break; // unknown custom validators never block the user
         const result = fn(value, spec.args ?? {}, { field, path, data });
+        if (
+          result !== null &&
+          typeof result === 'object' &&
+          typeof (result as Promise<unknown>).then === 'function'
+        ) {
+          options?.onAsync?.(spec, result as Promise<boolean | string>);
+          break; // async rules resolve through the engine, not here
+        }
         if (result !== true) {
           const message =
             typeof result === 'string' ? result : resolve(`custom:${spec.name}`, field, spec);

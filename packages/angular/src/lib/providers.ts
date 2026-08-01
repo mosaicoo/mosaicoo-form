@@ -50,11 +50,34 @@ export const MFORM_REMOTE_FETCHER = new InjectionToken<RemoteOptionsFetcher>(
   'MFORM_REMOTE_FETCHER',
 );
 
+/** Reference the host returns after uploading one file. */
+export interface UploadedFileRef {
+  name: string;
+  id?: string;
+  url?: string;
+  size?: number;
+  [extra: string]: unknown;
+}
+
+/**
+ * Host-owned file upload: receives each selected file, delivers it wherever
+ * the host decides (API, bucket, queue) and returns the reference stored in
+ * the form data. Without it, `file` fields keep only file names.
+ */
+export type FileUploadFn = (
+  file: File,
+  context: { field: InputField; path: string },
+) => Promise<UploadedFileRef>;
+
+export const MFORM_UPLOAD = new InjectionToken<FileUploadFn>('MFORM_UPLOAD');
+
 export interface MosaicooFormConfig {
   /** Custom/override field components, keyed by field `type`. */
   components?: FieldComponentMap;
   /** Host transport for remote options sources. */
   remoteFetcher?: RemoteOptionsFetcher;
+  /** Host-owned file upload for `file` fields. */
+  uploadFiles?: FileUploadFn;
 }
 
 /**
@@ -78,6 +101,9 @@ export function provideMosaicooForm(config: MosaicooFormConfig): EnvironmentProv
   }
   if (config.remoteFetcher) {
     providers.push({ provide: MFORM_REMOTE_FETCHER, useValue: config.remoteFetcher });
+  }
+  if (config.uploadFiles) {
+    providers.push({ provide: MFORM_UPLOAD, useValue: config.uploadFiles });
   }
   return makeEnvironmentProviders(providers);
 }

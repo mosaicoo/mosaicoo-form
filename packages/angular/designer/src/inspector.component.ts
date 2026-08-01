@@ -120,20 +120,53 @@ export interface InspectorPatch {
         </label>
         <label class="dz-prop">
           <span>Show when field…</span>
-          <select [value]="n.conditional?.field ?? ''" (change)="patchConditionField($event)">
+          <select [value]="simpleCondition()?.field ?? ''" (change)="patchConditionField($event)">
             <option value="">(always visible)</option>
             @for (path of otherInputPaths(); track path) {
-              <option [value]="path" [selected]="n.conditional?.field === path">{{ path }}</option>
+              <option [value]="path" [selected]="simpleCondition()?.field === path">{{ path }}</option>
             }
           </select>
         </label>
-        @if (n.conditional) {
+        @if (simpleCondition()) {
           <label class="dz-prop">
             <span>…equals value</span>
             <input type="text" [value]="conditionValueText()" (change)="patchConditionValue($event)" />
           </label>
         }
+        <label class="dz-prop">
+          <span>Show when expression (advanced)</span>
+          <input
+            type="text"
+            placeholder="ex.: total > 1000 && status == 'ok'"
+            [value]="conditionExpression()"
+            (change)="patchConditionExpression($event)"
+          />
+        </label>
       </details>
+
+      @if (n.kind === 'input') {
+        <details class="dz-section">
+          <summary>Advanced</summary>
+          <label class="dz-prop">
+            <span>Calculated value (expression)</span>
+            <input
+              type="text"
+              placeholder="ex.: qty * price"
+              [value]="field().calculate ?? ''"
+              (change)="patchCalculate($event)"
+            />
+          </label>
+          <label class="dz-prop">
+            <span>Input mask (0=digit A=letter S=any)</span>
+            <input
+              type="text"
+              placeholder="ex.: 000.000.000-00"
+              [value]="field().format?.mask ?? ''"
+              (change)="patchMask($event)"
+            />
+          </label>
+        </details>
+      }
     </div>
   `,
 })
@@ -285,8 +318,18 @@ export class InspectorComponent {
 
   // -- conditional ----------------------------------------------------------
 
+  simpleCondition(): Extract<Condition, { field: string }> | null {
+    const condition = this.node().conditional;
+    return condition && 'field' in condition ? condition : null;
+  }
+
+  conditionExpression(): string {
+    const condition = this.node().conditional;
+    return condition && 'expression' in condition ? condition.expression : '';
+  }
+
   conditionValueText(): string {
-    const value = this.node().conditional?.value;
+    const value = this.simpleCondition()?.value;
     return value === undefined || value === null ? '' : String(value);
   }
 
@@ -296,7 +339,7 @@ export class InspectorComponent {
       this.emitPatch({ conditional: undefined });
       return;
     }
-    const current = this.node().conditional;
+    const current = this.simpleCondition();
     const conditional: Condition = {
       show: current?.show ?? true,
       op: current?.op ?? 'eq',
@@ -307,11 +350,33 @@ export class InspectorComponent {
   }
 
   patchConditionValue(event: Event): void {
-    const current = this.node().conditional;
+    const current = this.simpleCondition();
     if (!current) return;
     const raw = this.inputValue(event);
     const value: unknown = raw === 'true' ? true : raw === 'false' ? false : raw;
     this.emitPatch({ conditional: { ...current, value } });
+  }
+
+  patchConditionExpression(event: Event): void {
+    const expression = this.inputValue(event).trim();
+    if (expression === '') {
+      // clearing the expression keeps a simple condition, if one existed
+      this.emitPatch({ conditional: this.simpleCondition() ?? undefined });
+      return;
+    }
+    this.emitPatch({ conditional: { show: true, expression } });
+  }
+
+  // -- advanced (calculate / mask) ------------------------------------------
+
+  patchCalculate(event: Event): void {
+    const expression = this.inputValue(event).trim();
+    this.emitPatch({ calculate: expression === '' ? undefined : expression } as Partial<FieldNode>);
+  }
+
+  patchMask(event: Event): void {
+    const mask = this.inputValue(event).trim();
+    this.emitPatch({ format: mask === '' ? undefined : { mask } } as Partial<FieldNode>);
   }
 }
 

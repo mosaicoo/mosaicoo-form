@@ -109,6 +109,77 @@ const EXAMPLE_WIZARD = {
   ],
 };
 
+/**
+ * Exemplo "CRM": prova dos recursos profissionais — máscara, referência com
+ * autocomplete, cálculos em datagrid, condição por expressão e validação
+ * assíncrona. Schema NATIVO (não passa pelo importador).
+ */
+const EXAMPLE_CRM = {
+  version: 1,
+  settings: { clearOnHide: true },
+  fields: [
+    {
+      kind: 'container', key: 'proposta', type: 'panel', dataScope: 'inherit', label: 'Proposta',
+      children: [
+        {
+          kind: 'container', key: 'cols', type: 'columns', dataScope: 'inherit',
+          children: [
+            {
+              kind: 'input', key: 'cliente', type: 'text', label: 'Cliente', dataType: 'string',
+              validators: [{ type: 'required' }],
+            },
+            {
+              kind: 'input', key: 'cpf', type: 'text', label: 'CPF', dataType: 'string',
+              format: { mask: '000.000.000-00' },
+              validators: [{ type: 'required' }, { type: 'minLength', value: 11 }],
+            },
+          ],
+          columns: [
+            { width: 7, children: [0] },
+            { width: 5, children: [1] },
+          ],
+        },
+        {
+          kind: 'input', key: 'codigo', type: 'text', label: 'Código da proposta', dataType: 'string',
+          description: 'Validado no servidor (assíncrono) — "PROP-1" já existe',
+          validators: [{ type: 'required' }, { type: 'custom', name: 'codigoDisponivel' }],
+        },
+        {
+          kind: 'input', key: 'imovel', type: 'reference', label: 'Imóvel', dataType: 'string',
+          placeholder: 'Busque pelo nome…',
+          optionsSource: { type: 'provider', name: 'imoveis' },
+          validators: [{ type: 'required' }],
+        },
+      ],
+    },
+    {
+      kind: 'container', key: 'itens', type: 'datagrid', dataScope: 'array', label: 'Itens',
+      children: [
+        { kind: 'input', key: 'descricao', type: 'text', label: 'Descrição', dataType: 'string' },
+        { kind: 'input', key: 'qtd', type: 'number', label: 'Qtd', dataType: 'number', defaultValue: 1 },
+        { kind: 'input', key: 'valor', type: 'currency', label: 'Valor', dataType: 'number' },
+        {
+          kind: 'input', key: 'subtotal', type: 'currency', label: 'Subtotal', dataType: 'number',
+          calculate: 'qtd * valor',
+        },
+      ],
+    },
+    {
+      kind: 'input', key: 'total', type: 'currency', label: 'Total', dataType: 'number',
+      calculate: 'sum(itens.*.subtotal)',
+      props: { prefix: 'R$' },
+    },
+    {
+      kind: 'input', key: 'justificativa', type: 'textarea', label: 'Justificativa de desconto',
+      dataType: 'string',
+      description: 'Aparece quando o total passa de 10.000 (condição por expressão)',
+      conditional: { show: true, expression: 'total > 10000' },
+      validators: [{ type: 'required' }],
+    },
+    { kind: 'static', key: 'enviar', type: 'button', label: 'Enviar proposta', props: { action: 'submit' } },
+  ],
+} as const;
+
 /** Mensagens de validação em PT-BR — demonstração do MessageResolver do host. */
 const MENSAGENS_PT_BR: Record<string, string> = {
   required: '{{label}} é obrigatório',
@@ -163,6 +234,7 @@ const MENSAGENS_PT_BR: Record<string, string> = {
 
         <button type="button" class="example" (click)="selectExample()">Form de exemplo</button>
         <button type="button" class="example" (click)="selectWizardExample()">Exemplo wizard</button>
+        <button type="button" class="example" (click)="selectCrmExample()">Exemplo CRM (avançado)</button>
         <label class="theme-toggle">
           <input type="checkbox" [checked]="hostTheme()" (change)="hostTheme.set(!hostTheme())" />
           Tema do host (ponte de DS)
@@ -189,6 +261,7 @@ const MENSAGENS_PT_BR: Record<string, string> = {
                 [schema]="editedSchema()"
                 [source]="editedSchema() ? null : source()"
                 [optionsProviders]="optionsProviders"
+                [validators]="validadores"
                 [messages]="mensagensPtBr"
                 [labels]="{ previous: 'Anterior', next: 'Próximo', submit: 'Enviar', summary: '{{count}} campo(s) precisam de atenção:' }"
                 (submitted)="onSubmitted($event)"
@@ -311,6 +384,20 @@ export class AppComponent implements OnInit {
     this.source.set(EXAMPLE_WIZARD);
   }
 
+  selectCrmExample(): void {
+    this.selected.set(null);
+    this.resetView();
+    this.source.set(EXAMPLE_CRM);
+  }
+
+  /** Validadores do host — o assíncrono simula checagem no servidor. */
+  readonly validadores = {
+    codigoDisponivel: async (value: unknown): Promise<boolean | string> => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return String(value).toUpperCase() !== 'PROP-1' || 'Este código já está em uso';
+    },
+  };
+
   private resetView(): void {
     this.lastResult.set(null);
     this.lastData.set({});
@@ -340,6 +427,17 @@ export class AppComponent implements OnInit {
   private featureCatalog: Array<Record<string, unknown>> | null = null;
 
   readonly optionsProviders: OptionsProviderRegistry = {
+    // Autocomplete do campo `reference` do exemplo CRM (catálogo local).
+    imoveis: async ({ query }) => {
+      const catalogo: FieldOption[] = [
+        { label: 'Apto 301 — Ed. Aurora, Boa Viagem', value: 'IMV-001' },
+        { label: 'Casa 12 — Cond. Alphaville', value: 'IMV-002' },
+        { label: 'Sala 1204 — Empresarial Moura', value: 'IMV-003' },
+        { label: 'Galpão 7 — Distrito Industrial', value: 'IMV-004' },
+      ];
+      const filtro = (query ?? '').toLowerCase();
+      return catalogo.filter((item) => item.label.toLowerCase().includes(filtro));
+    },
     featureGroup: async () => {
       const catalog = await this.loadFeatureCatalog();
       const groups = new Set<string>();

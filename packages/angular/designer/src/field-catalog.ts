@@ -73,6 +73,13 @@ export const DEFAULT_CATALOG: CatalogGroup[] = [
         ] } as FieldNode),
       },
       { type: 'tags', label: 'Tags', icon: '⌗', create: input('tags', 'array', 'Tags') },
+      {
+        type: 'reference', label: 'Reference', icon: '⌕',
+        create: (s) => ({
+          ...input('reference', 'string', 'Reference')(s),
+          optionsSource: { type: 'provider', name: 'reference' },
+        } as FieldNode),
+      },
     ],
   },
   {

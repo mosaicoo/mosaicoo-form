@@ -7,6 +7,7 @@ import type {
 } from './types.js';
 import { CURRENT_SCHEMA_VERSION } from './migrate.js';
 import { collectInputs } from './walk.js';
+import { checkExpression } from '../expression/expression.js';
 
 /**
  * Structural validation of a form schema.
@@ -82,7 +83,8 @@ export function validateSchema(input: unknown): SchemaDiagnostic[] {
       collectInputs({ version: 1, fields: schema.fields as FieldNode[] }).map((e) => e.path),
     );
     forEachNode(schema.fields as FieldNode[], 'fields', (node, path) => {
-      const field = node.conditional?.field;
+      const condition = node.conditional;
+      const field = condition && 'field' in condition ? condition.field : undefined;
       if (field && !inputPaths.has(normalizePattern(field))) {
         warning(
           'unknown-condition-field',
@@ -115,9 +117,19 @@ export function validateSchema(input: unknown): SchemaDiagnostic[] {
       }
       if (node.conditional) {
         const c = node.conditional;
-        if (!CONDITION_OPS.has(c.op) || typeof c.field !== 'string' || c.field === '' ||
-            typeof c.show !== 'boolean') {
-          error('invalid-condition', 'Condition needs boolean `show`, op eq|neq and a `field`.', `${path}.conditional`);
+        if (typeof c.show !== 'boolean') {
+          error('invalid-condition', 'Condition needs a boolean `show`.', `${path}.conditional`);
+        } else if ('expression' in c) {
+          if (typeof c.expression !== 'string' || c.expression === '') {
+            error('invalid-condition', 'Expression condition needs a non-empty string.', `${path}.conditional`);
+          } else {
+            const syntax = checkExpression(c.expression);
+            if (syntax) {
+              error('invalid-expression', `Condition expression: ${syntax.message}`, `${path}.conditional.expression`);
+            }
+          }
+        } else if (!CONDITION_OPS.has(c.op) || typeof c.field !== 'string' || c.field === '') {
+          error('invalid-condition', 'Condition needs op eq|neq and a `field` (or an `expression`).', `${path}.conditional`);
         }
       }
 
@@ -128,6 +140,23 @@ export function validateSchema(input: unknown): SchemaDiagnostic[] {
           error('invalid-data-type', `Unknown dataType "${String(field.dataType)}".`, `${path}.dataType`);
         }
         checkValidators(field.validators, path);
+        if (field.calculate !== undefined) {
+          if (typeof field.calculate !== 'string' || field.calculate === '') {
+            error('invalid-calculate', '`calculate` must be a non-empty expression string.', `${path}.calculate`);
+          } else {
+            const syntax = checkExpression(field.calculate);
+            if (syntax) {
+              error('invalid-expression', `Calculate expression: ${syntax.message}`, `${path}.calculate`);
+            }
+          }
+        }
+        if (field.format !== undefined) {
+          if (typeof field.format !== 'object' || field.format === null) {
+            error('invalid-format', '`format` must be an object.', `${path}.format`);
+          } else if (field.format.mask !== undefined && typeof field.format.mask !== 'string') {
+            error('invalid-format', '`format.mask` must be a string.', `${path}.format.mask`);
+          }
+        }
         const source = field.optionsSource;
         if (source) {
           if (source.type === 'remote' && (typeof source.url !== 'string' || source.url === '')) {

@@ -49,6 +49,7 @@ interface LegacyComponent {
     json?: unknown;
   };
   errorLabel?: string;
+  properties?: Record<string, unknown>;
   conditional?: { show?: boolean | string | null; when?: string | null; eq?: unknown };
   customConditional?: string;
   customDefaultValue?: string;
@@ -286,12 +287,13 @@ export class LegacyImporter implements FormImporter {
     // -- inputs -------------------------------------------------------------
     const mapped = INPUT_TYPE_MAP[type];
     if (mapped) {
+      const validators = this.convertValidators(component, warnings, key);
       const input = this.withCommon<InputField>(component, warnings, {
         kind: 'input',
         key,
         type: mapped.type,
         dataType: component.multiple ? 'array' : mapped.dataType,
-        validators: this.convertValidators(component, warnings, key),
+        ...(validators.length > 0 ? { validators } : {}),
         ...(component.placeholder ? { placeholder: component.placeholder } : {}),
         ...(component.defaultValue !== undefined && component.defaultValue !== ''
           ? { defaultValue: component.defaultValue }
@@ -301,6 +303,17 @@ export class LegacyImporter implements FormImporter {
       const options = this.convertOptions(component);
       if (options) input.options = options;
       this.applyOptionsSource(component, input, warnings);
+      // Native features preserved by the exporter in the properties bag.
+      const props = component.properties ?? {};
+      if (typeof props['mformCalculate'] === 'string') {
+        input.calculate = props['mformCalculate'];
+      }
+      if (typeof props['mformMask'] === 'string') {
+        input.format = {
+          mask: props['mformMask'],
+          ...(props['mformKeepMask'] === true ? { keepMask: true } : {}),
+        };
+      }
       if (component.customDefaultValue || component.calculateValue) {
         warnings.push({
           code: 'unsupported-value-script',
@@ -379,6 +392,11 @@ export class LegacyImporter implements FormImporter {
         message: 'Scripted conditional logic is not imported; field stays visible.',
         source: key,
       });
+    }
+    // Native expression conditions round-trip through the properties bag.
+    const expression = component.properties?.['mformShowExpression'];
+    if (typeof expression === 'string' && expression !== '') {
+      return { show: component.properties?.['mformShowFlag'] !== false, expression };
     }
     const legacy = component.conditional;
     if (!legacy || !legacy.when) return undefined;

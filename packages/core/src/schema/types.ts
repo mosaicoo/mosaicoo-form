@@ -54,6 +54,8 @@ export interface OptionsRequest {
   /** Snapshot of the form data at resolution time. */
   data: Record<string, unknown>;
   args?: Record<string, unknown>;
+  /** Typed search text, for autocomplete-style fields (`reference`). */
+  query?: string;
 }
 
 export type OptionsProviderFn = (
@@ -70,6 +72,25 @@ export type OptionsProviderRegistry = Record<string, OptionsProviderFn>;
  */
 export type RemoteOptionsFetcher = (url: string) => Promise<unknown>;
 
+/**
+ * Persistence contract (OPTIONAL): where schema documents live is entirely
+ * the host's decision — database, API, file, memory. The library only
+ * defines the shape so tooling can compose with any storage.
+ */
+export interface SchemaStore {
+  load(id: string): Promise<FormSchema>;
+  save(id: string, schema: FormSchema): Promise<void>;
+  list?(): Promise<Array<{ id: string; title?: string }>>;
+}
+
+/** Submission contract (OPTIONAL): the host decides how data is delivered. */
+export interface SubmissionContext {
+  schema: FormSchema;
+  data: Record<string, unknown>;
+}
+
+export type SubmissionHandlerFn = (context: SubmissionContext) => Promise<void>;
+
 /** Declarative validation rule attached to an input field. */
 export type ValidatorSpec =
   | { type: 'required'; message?: string }
@@ -84,15 +105,23 @@ export type ValidatorSpec =
 /**
  * Conditional visibility rule.
  *
- * `show: true` means "show when the condition matches" (hide otherwise);
- * `show: false` inverts it. `field` is the data path of the field the
- * condition observes.
+ * Simple form: observes one field (`show: true` = show when it matches).
+ * Expression form: any truthy result of the safe expression language
+ * (`status == 'ok' && sum(items.*.qty) > 0`). Never executable code.
  */
-export interface Condition {
-  show: boolean;
-  op: 'eq' | 'neq';
-  field: string;
-  value: unknown;
+export type Condition =
+  | { show: boolean; op: 'eq' | 'neq'; field: string; value: unknown }
+  | { show: boolean; expression: string };
+
+/** Declarative input formatting. */
+export interface FormatSpec {
+  /**
+   * Input mask: `0` digit, `A` letter, `S` letter-or-digit, anything else is
+   * a literal (e.g. `000.000.000-00`). The stored value is the raw
+   * characters unless `keepMask` is set.
+   */
+  mask?: string;
+  keepMask?: boolean;
 }
 
 /** Members shared by every node in the tree. */
@@ -133,6 +162,14 @@ export interface InputField extends BaseField {
   /** Accepts multiple values (renders/collects an array). */
   multiple?: boolean;
   validators?: ValidatorSpec[];
+  /**
+   * Safe expression recomputed whenever the data changes; the result becomes
+   * this field's value (row-local paths resolve first inside array rows).
+   * Calculated fields render read-only.
+   */
+  calculate?: string;
+  /** Input mask / formatting. */
+  format?: FormatSpec;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { NgComponentOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ViewEncapsulation,
   computed,
@@ -11,6 +12,7 @@ import {
   untracked,
   type Type,
 } from '@angular/core';
+import { maskValue } from '@mosaicoo/form-core';
 import type {
   ContainerField,
   FieldNode,
@@ -20,7 +22,10 @@ import type {
   OptionsProviderRegistry,
   StaticField,
 } from '@mosaicoo/form-core';
-import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
+import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER, MFORM_UPLOAD } from './providers.js';
+
+/** Rendering mode: `readonly` hides actions, `disabled` grays everything. */
+export type FormMode = 'edit' | 'readonly' | 'disabled';
 
 /**
  * Renders one schema node (input, container or static) and recurses into
@@ -40,12 +45,14 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
       @switch (n.kind) {
         @case ('static') {
           @if (n.type === 'button') {
-            <button
-              class="mform-btn"
-              [type]="buttonAction() === 'submit' ? 'submit' : 'button'"
-            >
-              {{ n.label || 'Submit' }}
-            </button>
+            @if (interactive()) {
+              <button
+                class="mform-btn"
+                [type]="buttonAction() === 'submit' ? 'submit' : 'button'"
+              >
+                {{ n.label || 'Submit' }}
+              </button>
+            }
           } @else if (n.type === 'content') {
             <div class="mform-content" [innerHTML]="content()"></div>
           } @else {
@@ -61,7 +68,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                 @for (column of columns(); track $index) {
                   <div class="mform-column">
                     @for (child of column; track child.key) {
-                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" />
+                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [mode]="mode()" [notify]="notify()" [scope]="childScope()" />
                     }
                   </div>
                 }
@@ -86,7 +93,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                 @for (tab of container().children; track tab.key; let i = $index) {
                   @if (activeTab() === i) {
                     <div class="mform-tabpanel" role="tabpanel">
-                      <mform-node [node]="tab" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" [bare]="true" />
+                      <mform-node [node]="tab" [engine]="engine()" [tick]="tick()" [providers]="providers()" [mode]="mode()" [notify]="notify()" [scope]="childScope()" [bare]="true" />
                     </div>
                   }
                 }
@@ -102,20 +109,24 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                     <div class="mform-grid-row" role="group" [attr.aria-label]="(container().label || container().key) + ' ' + (i + 1)">
                       <div class="mform-grid-fields">
                         @for (child of container().children; track child.key) {
-                          <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="rowScope(i)" />
+                          <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [mode]="mode()" [notify]="notify()" [scope]="rowScope(i)" />
                         }
                       </div>
-                      <button
-                        type="button"
-                        class="mform-row-remove"
-                        (click)="removeRow(i)"
-                        [attr.aria-label]="'Remove row ' + (i + 1)"
-                      >
-                        ✕
-                      </button>
+                      @if (interactive()) {
+                        <button
+                          type="button"
+                          class="mform-row-remove"
+                          (click)="removeRow(i)"
+                          [attr.aria-label]="'Remove row ' + (i + 1)"
+                        >
+                          ✕
+                        </button>
+                      }
                     </div>
                   }
-                  <button type="button" class="mform-row-add" (click)="addRow()">+ Add</button>
+                  @if (interactive()) {
+                    <button type="button" class="mform-row-add" (click)="addRow()">+ Add</button>
+                  }
                 </div>
               </section>
             }
@@ -125,14 +136,14 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                   <header class="mform-panel-head">{{ container().label }}</header>
                   <div class="mform-panel-body">
                     @for (child of container().children; track child.key) {
-                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" />
+                      <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [mode]="mode()" [notify]="notify()" [scope]="childScope()" />
                     }
                   </div>
                 </section>
               } @else {
                 <div class="mform-group">
                   @for (child of container().children; track child.key) {
-                    <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [scope]="childScope()" />
+                    <mform-node [node]="child" [engine]="engine()" [tick]="tick()" [providers]="providers()" [mode]="mode()" [notify]="notify()" [scope]="childScope()" />
                   }
                 </div>
               }
@@ -146,7 +157,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
               [ngComponentOutletInputs]="customInputs()"
             />
           } @else if (field().type !== 'hidden') {
-            <div class="mform-field" [class.has-error]="errors().length > 0">
+            <div class="mform-field" [class.has-error]="errors().length > 0" [class.is-pending]="pending()">
               @if (field().type !== 'checkbox') {
                 <label class="mform-label" [attr.for]="controlId()">
                   {{ field().label || field().key }}
@@ -162,7 +173,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                     [id]="controlId()"
                     [value]="stringValue()"
                     [placeholder]="field().placeholder || ''"
-                    [disabled]="field().disabled === true"
+                    [disabled]="controlDisabled()"
                     [attr.rows]="rowsProp()"
                     [attr.aria-required]="required() || null"
                     [attr.aria-invalid]="errors().length > 0 || null"
@@ -175,7 +186,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                   <select
                     class="mform-control"
                     [id]="controlId()"
-                    [disabled]="field().disabled === true"
+                    [disabled]="controlDisabled()"
                     [attr.aria-required]="required() || null"
                     [attr.aria-invalid]="errors().length > 0 || null"
                     [attr.aria-describedby]="describedBy()"
@@ -201,7 +212,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                           type="radio"
                           [name]="controlId()"
                           [checked]="stringValue() === '' + option.value"
-                          [disabled]="field().disabled === true"
+                          [disabled]="controlDisabled()"
                           (change)="setValue(option.value)"
                           (blur)="touch()"
                         />
@@ -216,7 +227,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                       type="checkbox"
                       [id]="controlId()"
                       [checked]="value() === true"
-                      [disabled]="field().disabled === true"
+                      [disabled]="controlDisabled()"
                       [attr.aria-invalid]="errors().length > 0 || null"
                       [attr.aria-describedby]="describedBy()"
                       (change)="setChecked($event)"
@@ -237,7 +248,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                         <input
                           type="checkbox"
                           [checked]="mapValue()['' + option.value] === true"
-                          [disabled]="field().disabled === true"
+                          [disabled]="controlDisabled()"
                           (change)="toggleMap('' + option.value, $event)"
                           (blur)="touch()"
                         />
@@ -263,7 +274,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                       type="text"
                       [id]="controlId()"
                       [placeholder]="field().placeholder || ''"
-                      [disabled]="field().disabled === true"
+                      [disabled]="controlDisabled()"
                       [attr.aria-describedby]="describedBy()"
                       (keydown.enter)="addTag($event)"
                       (blur)="touch()"
@@ -276,11 +287,45 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                     type="file"
                     multiple
                     [id]="controlId()"
-                    [disabled]="field().disabled === true"
+                    [disabled]="controlDisabled() || uploading()"
+                    [attr.aria-busy]="uploading() || null"
                     [attr.aria-describedby]="describedBy()"
                     (change)="setFiles($event)"
                     (blur)="touch()"
                   />
+                  @if (uploading()) {
+                    <div class="mform-desc" role="status">Uploading…</div>
+                  }
+                  @for (name of fileNames(); track $index) {
+                    <div class="mform-file-name">📎 {{ name }}</div>
+                  }
+                }
+                @case ('reference') {
+                  <div class="mform-reference">
+                    <input
+                      class="mform-control"
+                      type="text"
+                      role="combobox"
+                      [id]="controlId()"
+                      [value]="refDisplay()"
+                      [placeholder]="field().placeholder || ''"
+                      [disabled]="controlDisabled()"
+                      [attr.aria-expanded]="refOpen()"
+                      [attr.aria-invalid]="errors().length > 0 || null"
+                      [attr.aria-describedby]="describedBy()"
+                      (input)="refSearch($event)"
+                      (blur)="refBlur()"
+                    />
+                    @if (refOpen() && refOptions().length > 0) {
+                      <ul class="mform-ref-list" role="listbox">
+                        @for (option of refOptions(); track option.value) {
+                          <li role="option">
+                            <button type="button" (click)="refPick(option)">{{ option.label }}</button>
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
                 }
                 @case ('unsupported') {
                   <input
@@ -302,7 +347,7 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                       [id]="controlId()"
                       [value]="stringValue()"
                       [placeholder]="field().placeholder || ''"
-                      [disabled]="field().disabled === true"
+                      [disabled]="controlDisabled()"
                       [attr.step]="field().type === 'currency' ? '0.01' : null"
                       [attr.inputmode]="field().type === 'currency' ? 'decimal' : null"
                       [attr.aria-required]="required() || null"
@@ -341,6 +386,10 @@ export class FormNodeComponent {
   readonly bare = input<boolean>(false);
   /** Host-registered providers for `optionsSource: provider` fields. */
   readonly providers = input<OptionsProviderRegistry>({});
+  /** Rendering mode inherited from the renderer. */
+  readonly mode = input<FormMode>('edit');
+  /** Renderer-supplied refresh hook for async completions (zoneless-safe). */
+  readonly notify = input<() => void>(() => {});
 
   readonly activeTab = signal(0);
 
@@ -348,6 +397,33 @@ export class FormNodeComponent {
   private readonly componentMaps = inject(MFORM_FIELD_COMPONENTS, { optional: true });
   /** Host transport for remote options; plain fetch when absent. */
   private readonly remoteFetcher = inject(MFORM_REMOTE_FETCHER, { optional: true });
+  /** Host-owned upload for `file` fields. */
+  private readonly uploader = inject(MFORM_UPLOAD, { optional: true });
+  /**
+   * Async resolutions (debounce timers, provider promises) finish outside
+   * any template event — explicitly schedule the refresh for zoneless apps.
+   */
+  private readonly changeDetector = inject(ChangeDetectorRef);
+
+  readonly uploading = signal(false);
+
+  /** Effective disabled state: mode, schema flag or calculated field. */
+  controlDisabled(): boolean {
+    return (
+      this.mode() !== 'edit' ||
+      this.field().disabled === true ||
+      this.field().calculate !== undefined
+    );
+  }
+
+  interactive(): boolean {
+    return this.mode() === 'edit';
+  }
+
+  pending(): boolean {
+    this.tick();
+    return this.engine().isPending(this.path());
+  }
 
   /** Custom component registered for this field type, if any. */
   customComponent(): Type<unknown> | null {
@@ -409,7 +485,8 @@ export class FormNodeComponent {
         Promise.resolve(
           provider({ field: node, path, data: engine.getData(), args: source.args }),
         )
-          .then(apply)
+          .then((options) => { apply(options); this.changeDetector.markForCheck();
+        this.notify()(); })
           .catch(() => {}); // provider failure keeps the static fallback
       } else {
         // The host's transport (auth, base URL, caching) when registered via
@@ -426,6 +503,7 @@ export class FormNodeComponent {
               })),
             ),
           )
+          .then(() => this.changeDetector.markForCheck())
           .catch(() => {});
       }
     });
@@ -526,7 +604,10 @@ export class FormNodeComponent {
 
   stringValue(): string {
     const value = this.value();
-    return value === undefined || value === null ? '' : String(value);
+    if (value === undefined || value === null) return '';
+    const mask = this.field().format?.mask;
+    if (mask && typeof value === 'string') return maskValue(value, mask).masked;
+    return String(value);
   }
 
   mapValue(): Record<string, unknown> {
@@ -592,7 +673,15 @@ export class FormNodeComponent {
   }
 
   setString(event: Event): void {
-    const raw = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+    const target = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const raw = target.value;
+    const mask = this.field().format?.mask;
+    if (mask) {
+      const { masked, raw: stripped } = maskValue(raw, mask);
+      target.value = masked; // the control always shows the masked shape
+      this.setValue(this.field().format?.keepMask ? masked : stripped);
+      return;
+    }
     if (this.field().dataType === 'number') {
       const parsed = raw === '' ? undefined : Number(raw);
       this.setValue(parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined);
@@ -616,7 +705,31 @@ export class FormNodeComponent {
 
   setFiles(event: Event): void {
     const files = (event.target as HTMLInputElement).files;
-    this.setValue(files ? Array.from(files).map((f) => f.name) : []);
+    const list = files ? Array.from(files) : [];
+    if (!this.uploader || list.length === 0) {
+      // no host uploader: only file names are stored
+      this.setValue(list.map((f) => f.name));
+      return;
+    }
+    const field = this.field();
+    const path = this.path();
+    this.uploading.set(true);
+    Promise.all(list.map((file) => this.uploader!(file, { field, path })))
+      .then((refs) => this.setValue(refs))
+      .catch(() => {}) // host upload failure keeps the previous value
+      .finally(() => { this.uploading.set(false); this.changeDetector.markForCheck();
+        this.notify()(); });
+  }
+
+  /** Names shown under a `file` control (refs or plain names). */
+  fileNames(): string[] {
+    const value = this.value();
+    if (!Array.isArray(value)) return [];
+    return value.map((item) =>
+      typeof item === 'object' && item !== null
+        ? String((item as { name?: unknown }).name ?? '')
+        : String(item),
+    );
   }
 
   prefix(): string | null {
@@ -651,7 +764,75 @@ export class FormNodeComponent {
 
   touch(): void {
     this.engine().markTouched(this.path());
-    this.engine().validateField(this.path());
+    // Async-aware: resolves immediately for sync-only fields; pending events
+    // drive the busy indicator otherwise.
+    void this.engine().validateFieldAsync(this.path());
+  }
+
+  // -- reference (autocomplete) ---------------------------------------------
+
+  readonly refOptions = signal<FieldOption[]>([]);
+  readonly refOpen = signal(false);
+  private refTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Label of the chosen option (falls back to the raw value). */
+  readonly refLabel = signal<string | null>(null);
+
+  refDisplay(): string {
+    return this.refLabel() ?? this.stringValue();
+  }
+
+  refSearch(event: Event): void {
+    const query = (event.target as HTMLInputElement).value;
+    this.refLabel.set(null);
+    if (this.refTimer) clearTimeout(this.refTimer);
+    this.refTimer = setTimeout(() => this.refResolve(query), 250);
+  }
+
+  private refResolve(query: string): void {
+    const source = this.field().optionsSource;
+    if (!source || source.type !== 'provider') {
+      // static options filter locally
+      const filter = query.toLowerCase();
+      this.refOptions.set(
+        (this.field().options ?? []).filter((o) => o.label.toLowerCase().includes(filter)),
+      );
+      this.refOpen.set(true);
+      this.changeDetector.markForCheck();
+        this.notify()();
+      return;
+    }
+    const provider = this.providers()[source.name];
+    if (!provider) return;
+    Promise.resolve(
+      provider({
+        field: this.field(),
+        path: this.path(),
+        data: this.engine().getData(),
+        args: source.args,
+        query,
+      }),
+    )
+      .then((options) => {
+        this.refOptions.set(options);
+        this.refOpen.set(true);
+        this.changeDetector.markForCheck();
+        this.notify()();
+      })
+      .catch(() => {});
+  }
+
+  refPick(option: FieldOption): void {
+    this.setValue(option.value);
+    this.refLabel.set(option.label);
+    this.refOpen.set(false);
+    this.touch();
+  }
+
+  refBlur(): void {
+    // let a click on an option land before closing
+    setTimeout(() => { this.refOpen.set(false); this.changeDetector.markForCheck();
+        this.notify()(); }, 150);
+    this.touch();
   }
 
   addRow(): void {

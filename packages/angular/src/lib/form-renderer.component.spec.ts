@@ -131,6 +131,91 @@ describe('FormRendererComponent', () => {
     expect(fixture.componentInstance.engine()?.getValue('labels')).toEqual(['a', 'b']);
   });
 
+  it('applies masks on input and stores the raw value', async () => {
+    const masked: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'input', key: 'cpf', type: 'text', label: 'CPF', dataType: 'string',
+        format: { mask: '000.000.000-00' },
+      }],
+    };
+    const fixture = create(masked);
+    await settle(fixture);
+    const control = fixture.nativeElement.querySelector('input#mform-cpf') as HTMLInputElement;
+    control.value = '12345678901';
+    control.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(fixture);
+    expect(control.value).toBe('123.456.789-01');
+    expect(fixture.componentInstance.engine()?.getValue('cpf')).toBe('12345678901');
+  });
+
+  it('renders calculated fields disabled and live-updating', async () => {
+    const calc: FormSchema = {
+      version: 1,
+      fields: [
+        { kind: 'input', key: 'qty', type: 'number', label: 'Qty', dataType: 'number' },
+        {
+          kind: 'input', key: 'total', type: 'number', label: 'Total', dataType: 'number',
+          calculate: 'qty * 10',
+        },
+      ],
+    };
+    const fixture = create(calc);
+    await settle(fixture);
+    const total = fixture.nativeElement.querySelector('input#mform-total') as HTMLInputElement;
+    expect(total.disabled).toBe(true);
+    const qty = fixture.nativeElement.querySelector('input#mform-qty') as HTMLInputElement;
+    qty.value = '4';
+    qty.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(fixture);
+    expect(fixture.componentInstance.engine()?.getValue('total')).toBe(40);
+    expect(total.value).toBe('40');
+  });
+
+  it('readonly mode disables controls and hides actions', async () => {
+    const fixture = TestBed.createComponent(FormRendererComponent);
+    fixture.componentRef.setInput('schema', schema);
+    fixture.componentRef.setInput('mode', 'readonly');
+    fixture.detectChanges();
+    await settle(fixture);
+    const control = fixture.nativeElement.querySelector('input#mform-name') as HTMLInputElement;
+    expect(control.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  it('runs async validators on submit and calls the host submitHandler when valid', async () => {
+    const asyncSchema: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'input', key: 'code', type: 'text', label: 'Code', dataType: 'string',
+        validators: [{ type: 'custom', name: 'unique' }],
+      }],
+    };
+    const handler = vi.fn(async () => {});
+    const fixture = TestBed.createComponent(FormRendererComponent);
+    fixture.componentRef.setInput('schema', asyncSchema);
+    fixture.componentRef.setInput('validators', {
+      unique: async (value: unknown) => value !== 'taken' || 'Já em uso',
+    });
+    fixture.componentRef.setInput('submitHandler', handler);
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const engine = fixture.componentInstance.engine()!;
+    engine.setValue('code', 'taken');
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle(fixture);
+    await settle(fixture);
+    expect(fixture.nativeElement.querySelector('.mform-summary')?.textContent).toContain('Já em uso');
+    expect(handler).not.toHaveBeenCalled();
+
+    engine.setValue('code', 'livre');
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await settle(fixture);
+    await settle(fixture);
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
   it('blocks wizard advance until the current step validates', async () => {
     const wizard: FormSchema = {
       version: 1,

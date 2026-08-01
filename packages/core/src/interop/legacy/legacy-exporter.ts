@@ -61,6 +61,19 @@ function exportNode(node: FieldNode): LegacyObject {
 }
 
 function common(node: FieldNode): LegacyObject {
+  const condition = node.conditional ? exportCondition(node.conditional) : null;
+  // Native-only features round-trip through the dialect's `properties` bag,
+  // invisible to the previous stack but preserved on re-import.
+  const properties: LegacyObject = {};
+  if (node.conditional && 'expression' in node.conditional) {
+    properties['mformShowExpression'] = node.conditional.expression;
+    properties['mformShowFlag'] = node.conditional.show;
+  }
+  if (node.kind === 'input') {
+    if (node.calculate) properties['mformCalculate'] = node.calculate;
+    if (node.format?.mask) properties['mformMask'] = node.format.mask;
+    if (node.format?.keepMask) properties['mformKeepMask'] = true;
+  }
   return {
     key: node.key,
     ...(node.label ? { label: node.label } : {}),
@@ -68,11 +81,15 @@ function common(node: FieldNode): LegacyObject {
     ...(node.tooltip ? { tooltip: node.tooltip } : {}),
     ...(node.hidden ? { hidden: true } : {}),
     ...(node.disabled ? { disabled: true } : {}),
-    ...(node.conditional ? { conditional: exportCondition(node.conditional) } : {}),
+    ...(condition ? { conditional: condition } : {}),
+    ...(Object.keys(properties).length > 0 ? { properties } : {}),
   };
 }
 
-function exportCondition(condition: Condition): LegacyObject {
+function exportCondition(condition: Condition): LegacyObject | null {
+  // Expression conditions have no legacy equivalent — they travel through
+  // the `properties` bag instead (see `common`).
+  if ('expression' in condition) return null;
   // The legacy dialect only expresses `eq`; `neq` inverts through `show`.
   return {
     show: condition.op === 'neq' ? !condition.show : condition.show,

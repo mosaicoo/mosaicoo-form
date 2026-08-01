@@ -255,6 +255,123 @@ describe('FormEngine', () => {
     expect(engine.validateContainer('step2').map((e) => e.path)).toEqual(['b']);
   });
 
+  it('recomputes calculated fields, row-scoped inside datagrids', () => {
+    const calcSchema: FormSchema = {
+      version: 1,
+      fields: [
+        {
+          kind: 'container',
+          key: 'items',
+          type: 'datagrid',
+          dataScope: 'array',
+          children: [
+            { kind: 'input', key: 'qty', type: 'number', dataType: 'number' },
+            { kind: 'input', key: 'price', type: 'number', dataType: 'number' },
+            {
+              kind: 'input', key: 'total', type: 'currency', dataType: 'number',
+              calculate: 'qty * price',
+            },
+          ],
+        },
+        {
+          kind: 'input', key: 'grandTotal', type: 'currency', dataType: 'number',
+          calculate: 'sum(items.*.total)',
+        },
+      ],
+    };
+    const engine = createFormEngine(calcSchema);
+    engine.setValue('items.0.qty', 2);
+    engine.setValue('items.0.price', 50);
+    expect(engine.getValue('items.0.total')).toBe(100);
+    expect(engine.getValue('grandTotal')).toBe(100);
+
+    engine.addRow('items', { qty: 1, price: 30 });
+    expect(engine.getValue('items.1.total')).toBe(30);
+    expect(engine.getValue('grandTotal')).toBe(130);
+
+    engine.removeRow('items', 0);
+    expect(engine.getValue('grandTotal')).toBe(30);
+  });
+
+  it('evaluates expression conditions for visibility', () => {
+    const exprSchema: FormSchema = {
+      version: 1,
+      fields: [
+        { kind: 'input', key: 'qty', type: 'number', dataType: 'number', defaultValue: 0 },
+        {
+          kind: 'input', key: 'bulk', type: 'text', dataType: 'string',
+          conditional: { show: true, expression: 'qty >= 10' },
+        },
+      ],
+    };
+    const engine = createFormEngine(exprSchema);
+    expect(engine.isVisible('bulk')).toBe(false);
+    engine.setValue('qty', 12);
+    expect(engine.isVisible('bulk')).toBe(true);
+  });
+
+  it('runs async custom validators with pending events and stale discard', async () => {
+    const asyncSchema: FormSchema = {
+      version: 1,
+      fields: [
+        {
+          kind: 'input', key: 'code', type: 'text', dataType: 'string',
+          validators: [{ type: 'custom', name: 'unique' }],
+        },
+      ],
+    };
+    let resolveCheck!: (ok: boolean) => void;
+    const engine = createFormEngine(asyncSchema, {
+      validators: {
+        unique: () => new Promise<boolean>((resolve) => { resolveCheck = resolve; }),
+      },
+    });
+    const events: string[] = [];
+    engine.subscribe((e) => { if (e.type === 'pending') events.push(`${e.path}:${e.pending}`); });
+
+    engine.setValue('code', 'X1');
+    const pending = engine.validateFieldAsync('code');
+    expect(engine.isPending('code')).toBe(true);
+    resolveCheck(false);
+    const errors = await pending;
+    expect(errors).toContainEqual(expect.objectContaining({ rule: 'custom:unique' }));
+    expect(engine.isPending('code')).toBe(false);
+    expect(events).toEqual(['code:true', 'code:false']);
+  });
+
+  it('submitAsync settles async validators before resolving', async () => {
+    const asyncSchema: FormSchema = {
+      version: 1,
+      fields: [
+        {
+          kind: 'input', key: 'code', type: 'text', dataType: 'string',
+          validators: [{ type: 'required' }, { type: 'custom', name: 'unique' }],
+        },
+      ],
+    };
+    const engine = createFormEngine(asyncSchema, {
+      validators: { unique: async (value) => value === 'livre' || 'Código já usado' },
+      initialData: { code: 'ocupado' },
+    });
+    const bad = await engine.submitAsync();
+    expect(bad.ok).toBe(false);
+    expect(bad.errors[0]?.message).toBe('Código já usado');
+
+    engine.setValue('code', 'livre');
+    const good = await engine.submitAsync();
+    expect(good.ok).toBe(true);
+  });
+
+  it('snapshot/restore provide draft semantics', () => {
+    const engine = createFormEngine(schema);
+    engine.setValue('firstName', 'Grace');
+    const draft = engine.snapshot();
+    engine.setValue('firstName', 'Outra');
+    engine.restore(draft);
+    expect(engine.getValue('firstName')).toBe('Grace');
+    expect(engine.isDirty()).toBe(false);
+  });
+
   it('resolves default messages with label placeholders', () => {
     const engine = createFormEngine(schema);
     const errors = engine.validate();

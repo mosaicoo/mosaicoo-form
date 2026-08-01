@@ -23,8 +23,9 @@ import {
   type MessageResolver,
   type OptionsProviderRegistry,
   type SubmitResult,
+  type ValidatorRegistry,
 } from '@mosaicoo/form-core';
-import { FormNodeComponent } from './form-node.component.js';
+import { FormNodeComponent, type FormMode } from './form-node.component.js';
 
 /**
  * `<mform-renderer>` — renders a form at runtime from a `FormSchema` (or any
@@ -75,6 +76,7 @@ import { FormNodeComponent } from './form-node.component.js';
               [engine]="engine"
               [tick]="tick()"
               [providers]="optionsProviders()"
+              [mode]="mode()" [notify]="bumpTick"
               [bare]="true"
             />
           }
@@ -88,14 +90,19 @@ import { FormNodeComponent } from './form-node.component.js';
               <button type="button" class="mform-btn" (click)="nextStep()">
                 {{ labels().next }}
               </button>
-            } @else {
-              <button type="submit" class="mform-btn">{{ labels().submit }}</button>
+            } @else if (mode() === 'edit') {
+              <button type="submit" class="mform-btn" [disabled]="submitting()">
+                {{ submitting() ? '…' : labels().submit }}
+              </button>
             }
           </div>
         } @else {
           @for (node of engine.schema.fields; track node.key) {
-            <mform-node [node]="node" [engine]="engine" [tick]="tick()" [providers]="optionsProviders()" />
+            <mform-node [node]="node" [engine]="engine" [tick]="tick()" [providers]="optionsProviders()" [mode]="mode()" [notify]="bumpTick" />
           }
+        }
+        @if (submitError(); as error) {
+          <div class="mform-summary" role="alert">{{ error }}</div>
         }
       </form>
     }
@@ -112,6 +119,21 @@ export class FormRendererComponent {
   readonly optionsProviders = input<OptionsProviderRegistry>({});
   /** Host-supplied message resolver (localization of validation messages). */
   readonly messages = input<MessageResolver | null>(null);
+  /** Named custom validators (sync or async — Promises get pending states). */
+  readonly validators = input<ValidatorRegistry | null>(null);
+  /** `edit` (default), `readonly` (no actions) or `disabled`. */
+  readonly mode = input<FormMode>('edit');
+  /**
+   * Optional host submission: called after a VALID submit with the result;
+   * rejections surface as the submission error state. Persistence transport
+   * stays entirely on the host side.
+   */
+  readonly submitHandler = input<((result: SubmitResult) => Promise<void>) | null>(null);
+
+  /** True while async validation or the submit handler is running. */
+  readonly submitting = signal(false);
+  /** Message when the host submission rejected. */
+  readonly submitError = signal<string | null>(null);
   /** Fixed renderer texts (override to localize). `{{count}}` in `summary`. */
   readonly labels = input(
     {
@@ -142,6 +164,9 @@ export class FormRendererComponent {
 
   /** Bumped on every engine event; nodes read it to refresh. */
   readonly tick = signal(0);
+
+  /** Handed to nodes so async completions re-render (zoneless-safe). */
+  readonly bumpTick = (): void => this.tick.update((v) => v + 1);
   /** Active wizard step index. */
   readonly currentStep = signal(0);
 
@@ -175,6 +200,7 @@ export class FormRendererComponent {
       ? createFormEngine(schema, {
           initialData: this.initialData() ?? undefined,
           messages: this.messages() ?? undefined,
+          validators: this.validators() ?? undefined,
         })
       : null;
   });
@@ -238,20 +264,32 @@ export class FormRendererComponent {
 
   // -- submission -----------------------------------------------------------
 
-  onSubmit(event: Event): void {
+  async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
     const engine = this.engine();
-    if (!engine) return;
-    const result = engine.submit();
-    this.errorSummary.set(result.errors);
-    if (!result.ok) {
-      if (this.isWizard()) {
-        const stepIndex = this.stepIndexForPath(result.errors[0]?.path ?? '');
-        if (stepIndex >= 0) this.currentStep.set(stepIndex);
+    if (!engine || this.submitting() || this.mode() !== 'edit') return;
+    this.submitting.set(true);
+    this.submitError.set(null);
+    try {
+      const result = await engine.submitAsync();
+      this.errorSummary.set(result.errors);
+      if (!result.ok) {
+        if (this.isWizard()) {
+          const stepIndex = this.stepIndexForPath(result.errors[0]?.path ?? '');
+          if (stepIndex >= 0) this.currentStep.set(stepIndex);
+        }
+        this.focusFirstError(result.errors);
+      } else if (this.submitHandler()) {
+        try {
+          await this.submitHandler()!(result);
+        } catch (error) {
+          this.submitError.set(String(error instanceof Error ? error.message : error));
+        }
       }
-      this.focusFirstError(result.errors);
+      this.submitted.emit(result);
+    } finally {
+      this.submitting.set(false);
     }
-    this.submitted.emit(result);
   }
 
   /** Finds the wizard step that owns a (possibly row-indexed) data path. */

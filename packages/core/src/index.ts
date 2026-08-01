@@ -7,6 +7,7 @@ export type {
   FieldKind,
   FieldNode,
   FieldOption,
+  FormatSpec,
   FormSchema,
   FormSettings,
   InputField,
@@ -15,7 +16,10 @@ export type {
   OptionsRequest,
   OptionsSource,
   RemoteOptionsFetcher,
+  SchemaStore,
   StaticField,
+  SubmissionContext,
+  SubmissionHandlerFn,
   ValidatorSpec,
 } from './schema/types.js';
 export { collectInputs, findByPath, walkSchema, type WalkEntry } from './schema/walk.js';
@@ -51,6 +55,20 @@ export {
   type EngineOptions,
   type SubmitResult,
 } from './state/engine.js';
+
+// Expressions (safe — never eval)
+export {
+  checkExpression,
+  compileExpression,
+  evaluateExpression,
+  ExpressionError,
+  makeDataResolver,
+  type CompiledExpression,
+  type PathResolver,
+} from './expression/expression.js';
+
+// Formatting
+export { applyMask, maskValue, stripMask } from './util/mask.js';
 
 // Validation
 export {
