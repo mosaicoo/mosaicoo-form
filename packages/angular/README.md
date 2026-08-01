@@ -57,6 +57,21 @@ undo/redo (Ctrl+Z/Y), duplicate/delete/move, live schema diagnostics,
 import/export and a Preview mode with test data. The host owns persistence:
 `schemaChanged` hands you the versioned schema document.
 
+## Material Design 3 adapter
+
+Optional entry point (requires `@angular/material`, an optional peer):
+
+```ts
+import { provideMaterialForms } from '@mosaicoo/form-angular/material';
+
+bootstrapApplication(App, { providers: [provideMaterialForms()] });
+```
+
+Swaps text/number/select/checkbox/radio (and friends) for Material
+components styled by YOUR M3 theme; unmapped types keep the accessible
+built-in renderers. Individual types can still be overridden by later
+`provideMosaicooForm({components})` calls.
+
 ## Extending
 
 ```ts

@@ -100,13 +100,19 @@ if (!coreDep.includes(wanted.split('.').slice(0, 2).join('.'))) {
 }
 const ng = pack(ngDist);
 const fesmPath = ng.files.find(
-  (f) => f.startsWith('fesm2022/') && f.endsWith('.mjs') && !f.includes('designer'),
+  (f) =>
+    f.startsWith('fesm2022/') && f.endsWith('.mjs') &&
+    !f.includes('designer') && !f.includes('material'),
 );
 if (!fesmPath) fail('tarball do form-angular sem FESM2022');
 const designerFesmPath = ng.files.find(
   (f) => f.startsWith('fesm2022/') && f.includes('designer') && f.endsWith('.mjs'),
 );
 if (!designerFesmPath) fail('tarball sem o entry point designer (fesm2022/*designer*.mjs)');
+const materialFesmPath = ng.files.find(
+  (f) => f.startsWith('fesm2022/') && f.includes('material') && f.endsWith('.mjs'),
+);
+if (!materialFesmPath) fail('tarball sem o entry point material (fesm2022/*material*.mjs)');
 if (!ng.files.some((f) => f.startsWith('types/') && f.endsWith('.d.ts'))) {
   fail('tarball do form-angular sem tipos');
 }
@@ -122,15 +128,19 @@ if (!fesm.includes('ɵɵ') && !fesm.includes('\\u0275')) {
 }
 // Minificação escaparia/renomearia ɵ e quebraria o Linker (lição 0.1.0 do svg-engine).
 if (!/\n\s*\*/.test(fesm)) fail('FESM parece minificado — publicar SEM minificar');
-// Isolamento dos entry points: o RUNTIME não pode importar o designer.
-if (/from\s*['"][^'"]*designer[^'"]*['"]/.test(fesm)) {
-  fail('FESM do runtime importa o designer — entry points contaminados');
+// Isolamento dos entry points: o RUNTIME não pode importar designer/material.
+if (/from\s*['"][^'"]*(designer|material)[^'"]*['"]/.test(fesm)) {
+  fail('FESM do runtime importa designer/material — entry points contaminados');
 }
 const designerFesm = readFileSync(join(ngDist, designerFesmPath), 'utf8');
 if (!designerFesm.includes('@mosaicoo/form-angular')) {
   fail('FESM do designer não referencia o runtime como external');
 }
-ok(`form-angular íntegro (${ng.files.length} arquivos, FESM runtime ${Math.round(fesm.length / 1024)}kB + designer ${Math.round(designerFesm.length / 1024)}kB, entries isolados)`);
+const materialFesm = readFileSync(join(ngDist, materialFesmPath), 'utf8');
+if (!materialFesm.includes('@angular/material/')) {
+  fail('FESM do material não referencia @angular/material como external');
+}
+ok(`form-angular íntegro (${ng.files.length} arquivos, FESM runtime ${Math.round(fesm.length / 1024)}kB + designer ${Math.round(designerFesm.length / 1024)}kB + material ${Math.round(materialFesm.length / 1024)}kB, entries isolados)`);
 
 // Remove os tarballs de inspeção para não poluir packs futuros.
 rmSync(core.file, { force: true });

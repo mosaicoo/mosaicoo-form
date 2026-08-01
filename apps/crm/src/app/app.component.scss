@@ -1,0 +1,122 @@
+:host { display: block; min-height: 100vh; }
+
+.topo {
+  background: var(--mat-sys-surface-container, #f3edf7);
+  border-bottom: 1px solid var(--mat-sys-outline-variant, #cac4d0);
+  padding: 14px 28px 0;
+
+  h1 {
+    margin: 0 0 10px;
+    font-size: 20px;
+
+    .sub { font-size: 12px; font-weight: 400; color: var(--mat-sys-on-surface-variant, #49454f); margin-left: 8px; }
+  }
+
+  nav {
+    display: flex;
+    gap: 4px;
+
+    button {
+      font: inherit;
+      font-size: 14px;
+      padding: 10px 18px;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: none;
+      cursor: pointer;
+      color: var(--mat-sys-on-surface-variant, #49454f);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      &.ativa {
+        color: var(--mat-sys-primary, #65558f);
+        font-weight: 600;
+        border-bottom-color: var(--mat-sys-primary, #65558f);
+      }
+
+      .badge {
+        background: var(--mat-sys-secondary-container, #e8def8);
+        border-radius: 999px;
+        font-size: 11px;
+        padding: 1px 8px;
+      }
+    }
+  }
+}
+
+main { padding: 24px 28px; max-width: 1080px; margin: 0 auto; }
+
+.barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+
+  h2 { margin: 0; font-size: 17px; }
+
+  .acoes { display: flex; gap: 8px; }
+}
+
+button.pri, button.sec {
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+button.pri {
+  background: var(--mat-sys-primary, #65558f);
+  color: var(--mat-sys-on-primary, #fff);
+  border: none;
+}
+
+button.sec {
+  background: none;
+  border: 1px solid var(--mat-sys-outline, #79747e);
+  color: var(--mat-sys-primary, #65558f);
+}
+
+.aviso { color: var(--mat-sys-primary, #65558f); font-size: 13px; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border: 1px solid var(--mat-sys-outline-variant, #cac4d0);
+  border-radius: 12px;
+  overflow: hidden;
+
+  th {
+    text-align: left;
+    font-size: 12px;
+    color: var(--mat-sys-on-surface-variant, #49454f);
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant, #cac4d0);
+    background: var(--mat-sys-surface-container-low, #f7f2fa);
+  }
+
+  td { padding: 11px 14px; font-size: 14px; border-bottom: 1px solid var(--mat-sys-surface-container, #f3edf7); }
+
+  .vazio { color: var(--mat-sys-on-surface-variant, #49454f); text-align: center; padding: 28px; }
+
+  .linha-acoes button {
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 4px 6px;
+  }
+}
+
+.cartao {
+  background: #fff;
+  border: 1px solid var(--mat-sys-outline-variant, #cac4d0);
+  border-radius: 16px;
+  padding: 24px;
+
+  &.designer { padding: 0; overflow: hidden; }
+
+  mform-designer .dz-shell { min-height: 620px; border: none; border-radius: 0; }
+}

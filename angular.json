@@ -35,6 +35,45 @@
         }
       }
     },
+    "crm": {
+      "projectType": "application",
+      "root": "apps/crm",
+      "sourceRoot": "apps/crm/src",
+      "prefix": "crm",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "apps/crm/src/main.ts",
+            "tsConfig": "apps/crm/tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "styles": ["apps/crm/src/styles.scss"]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                { "type": "initial", "maximumWarning": "1.2MB", "maximumError": "2MB" }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": { "buildTarget": "crm:build:production" },
+            "development": { "buildTarget": "crm:build:development" }
+          },
+          "defaultConfiguration": "development"
+        }
+      }
+    },
     "playground": {
       "projectType": "application",
       "schematics": {

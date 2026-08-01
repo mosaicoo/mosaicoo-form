@@ -1,0 +1,35 @@
+/* Tema Material (M3) do HOST — o adapter não traz tema próprio. */
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: mat.$violet-palette,
+    typography: Roboto,
+    density: 0,
+  ));
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: Roboto, 'Segoe UI', sans-serif;
+  background: #faf8fd;
+  color: #1d1b20;
+}
+
+/* Ponte de DS: os controles NÃO-Material (datagrid, tags, file, reference)
+   herdam o visual via tokens --mform-* mapeados para o tema M3 do host. */
+:root {
+  --mform-font: Roboto, 'Segoe UI', sans-serif;
+  --mform-primary: var(--mat-sys-primary, #65558f);
+  --mform-primary-contrast: var(--mat-sys-on-primary, #fff);
+  --mform-focus: var(--mat-sys-primary, #65558f);
+  --mform-border: var(--mat-sys-outline-variant, #cac4d0);
+  --mform-danger: var(--mat-sys-error, #ba1a1a);
+  --mform-radius: 12px;
+  --mform-control-radius: 4px;
+  --mform-panel-head-bg: var(--mat-sys-surface-container, #f3edf7);
+}

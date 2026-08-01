@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  reflectComponentType,
   signal,
   untracked,
   type Type,
@@ -436,14 +437,24 @@ export class FormNodeComponent {
     return null;
   }
 
-  /** Inputs handed to a custom component (MformFieldComponent contract). */
+  /**
+   * Inputs handed to a custom component (MformFieldComponent contract).
+   * Only inputs the component actually declares are passed, so optional
+   * contract members (`mode`) never break third-party components.
+   */
   customInputs(): Record<string, unknown> {
-    return {
+    const component = this.customComponent();
+    const declared = new Set(
+      component ? (reflectComponentType(component)?.inputs ?? []).map((i) => i.propName) : [],
+    );
+    const all: Record<string, unknown> = {
       field: this.field(),
       engine: this.engine(),
       path: this.path(),
       tick: this.tick(),
+      mode: this.mode(),
     };
+    return Object.fromEntries(Object.entries(all).filter(([key]) => declared.has(key)));
   }
 
   /** Options resolved from a dynamic source (provider or remote URL). */

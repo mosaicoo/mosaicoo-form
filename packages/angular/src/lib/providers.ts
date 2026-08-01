@@ -31,6 +31,8 @@ export interface MformFieldComponent {
   path: () => string;
   /** Bumped on every engine event; read it to stay in sync. */
   tick: () => number;
+  /** Rendering mode of the surrounding form (optional input). */
+  mode?: () => 'edit' | 'readonly' | 'disabled';
 }
 
 /** Map of field `type` → component implementing {@link MformFieldComponent}. */
