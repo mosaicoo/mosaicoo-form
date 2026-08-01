@@ -42,7 +42,8 @@ export class ImportError extends Error {
 
 /**
  * Runs the first importer whose `canImport` accepts the input.
- * Inputs that already look like a Mosaicoo Form schema pass through as-is.
+ * Inputs that already look like a Mosaicoo Form schema pass through as-is —
+ * including their JSON-string form, since hosts usually persist strings.
  */
 export function importForm(
   input: unknown,
@@ -50,6 +51,16 @@ export function importForm(
 ): ImportResult {
   if (isFormSchema(input)) {
     return { schema: input, warnings: [] };
+  }
+  if (typeof input === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(input);
+      if (isFormSchema(parsed)) {
+        return { schema: parsed, warnings: [] };
+      }
+    } catch {
+      /* not JSON — importers may still recognize it */
+    }
   }
   for (const importer of importers) {
     if (importer.canImport(input)) return importer.import(input);

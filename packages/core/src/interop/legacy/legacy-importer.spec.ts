@@ -102,6 +102,17 @@ describe('LegacyImporter', () => {
     expect(importForm(native, [importer]).schema).toBe(native);
   });
 
+  it('recognizes native schemas serialized as JSON strings', () => {
+    // hosts persist strings — the passthrough must unwrap them too
+    const serialized = JSON.stringify({
+      version: 1,
+      fields: [{ kind: 'input', key: 'a', type: 'text', dataType: 'string' }],
+    });
+    const result = importForm(serialized, [importer]);
+    expect(result.warnings).toEqual([]);
+    expect(result.schema.fields[0]).toMatchObject({ key: 'a', type: 'text' });
+  });
+
   it('maps input types, validators and options', () => {
     const { schema } = importer.import(LEGACY_FIXTURE);
 
