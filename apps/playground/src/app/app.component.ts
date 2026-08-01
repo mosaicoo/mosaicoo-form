@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { FormRendererComponent } from '@mosaicoo/form-angular';
+import { FormDesignerComponent } from '@mosaicoo/form-angular/designer';
 import type {
   FieldOption,
+  FormSchema,
   MessageResolver,
   OptionsProviderRegistry,
   SubmitResult,
@@ -122,7 +124,7 @@ const MENSAGENS_PT_BR: Record<string, string> = {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormRendererComponent, JsonPipe],
+  imports: [FormRendererComponent, FormDesignerComponent, JsonPipe],
   styleUrl: './app.component.scss',
   template: `
     <div class="shell">
@@ -170,26 +172,42 @@ const MENSAGENS_PT_BR: Record<string, string> = {
       <main class="stage" [class.host-theme]="hostTheme()">
         @if (source() !== null) {
           <div class="card">
-            <h2>{{ selected()?.formName || 'exemplo' }}</h2>
-            <mform-renderer
-              [source]="source()"
-              [optionsProviders]="optionsProviders"
-              [messages]="mensagensPtBr"
-              [labels]="{ previous: 'Anterior', next: 'Próximo', submit: 'Enviar', summary: '{{count}} campo(s) precisam de atenção:' }"
-              (submitted)="onSubmitted($event)"
-              (valueChanged)="lastData.set($event)"
-            />
-          </div>
-          <div class="card output">
-            <h3>Dados</h3>
-            <pre>{{ lastData() | json }}</pre>
-            @if (lastResult(); as result) {
-              <h3>Último submit</h3>
-              <p [class.ok]="result.ok" [class.error]="!result.ok">
-                {{ result.ok ? 'válido ✓' : result.errors.length + ' erro(s)' }}
-              </p>
+            <div class="card-head">
+              <h2>{{ selected()?.formName || 'exemplo' }}</h2>
+              <button type="button" class="mode-toggle" (click)="toggleDesign()">
+                {{ designing() ? '▶ Renderizar' : '✏ Design' }}
+              </button>
+            </div>
+            @if (designing()) {
+              <mform-designer
+                [schema]="editedSchema()"
+                [source]="editedSchema() ? null : source()"
+                (schemaChanged)="editedSchema.set($event)"
+              />
+            } @else {
+              <mform-renderer
+                [schema]="editedSchema()"
+                [source]="editedSchema() ? null : source()"
+                [optionsProviders]="optionsProviders"
+                [messages]="mensagensPtBr"
+                [labels]="{ previous: 'Anterior', next: 'Próximo', submit: 'Enviar', summary: '{{count}} campo(s) precisam de atenção:' }"
+                (submitted)="onSubmitted($event)"
+                (valueChanged)="lastData.set($event)"
+              />
             }
           </div>
+          @if (!designing()) {
+            <div class="card output">
+              <h3>Dados</h3>
+              <pre>{{ lastData() | json }}</pre>
+              @if (lastResult(); as result) {
+                <h3>Último submit</h3>
+                <p [class.ok]="result.ok" [class.error]="!result.ok">
+                  {{ result.ok ? 'válido ✓' : result.errors.length + ' erro(s)' }}
+                </p>
+              }
+            </div>
+          }
         } @else {
           <p class="hint">Selecione um formulário ao lado.</p>
         }
@@ -210,6 +228,13 @@ export class AppComponent implements OnInit {
   readonly lastData = signal<Record<string, unknown>>({});
   readonly lastResult = signal<SubmitResult | null>(null);
   readonly hostTheme = signal(false);
+  readonly designing = signal(false);
+  /** Schema produzido no Designer; ao renderizar, prevalece sobre a origem. */
+  readonly editedSchema = signal<FormSchema | null>(null);
+
+  toggleDesign(): void {
+    this.designing.set(!this.designing());
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -270,23 +295,27 @@ export class AppComponent implements OnInit {
 
   select(entry: FormEntry): void {
     this.selected.set(entry);
-    this.lastResult.set(null);
-    this.lastData.set({});
+    this.resetView();
     this.source.set(entry.form);
   }
 
   selectExample(): void {
     this.selected.set(null);
-    this.lastResult.set(null);
-    this.lastData.set({});
+    this.resetView();
     this.source.set(EXAMPLE_FORM);
   }
 
   selectWizardExample(): void {
     this.selected.set(null);
+    this.resetView();
+    this.source.set(EXAMPLE_WIZARD);
+  }
+
+  private resetView(): void {
     this.lastResult.set(null);
     this.lastData.set({});
-    this.source.set(EXAMPLE_WIZARD);
+    this.editedSchema.set(null);
+    this.designing.set(false);
   }
 
   /** Localização das mensagens de validação (contrato MessageResolver). */

@@ -2,8 +2,13 @@
   "extends": "./tsconfig.lib.json",
   "compilerOptions": {
     "outDir": "../../out-tsc/spec",
-    "types": ["vitest/globals"]
+    "types": ["vitest/globals"],
+    "baseUrl": "./",
+    "paths": {
+      "@mosaicoo/form-angular": ["src/public-api.ts"],
+      "@mosaicoo/form-angular/designer": ["designer/src/public-api.ts"]
+    }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "designer/src/**/*.ts"],
   "exclude": []
 }

@@ -104,6 +104,30 @@
 
     h2 { margin: 0 0 18px; font-size: 18px; }
     h3 { margin: 0 0 8px; font-size: 14px; }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+
+      h2 { margin: 0 0 18px; }
+    }
+
+    .mode-toggle {
+      font: inherit;
+      font-size: 13px;
+      padding: 7px 14px;
+      border: 1px solid #6d4bd0;
+      border-radius: 8px;
+      background: none;
+      color: #6d4bd0;
+      cursor: pointer;
+      margin-bottom: 18px;
+
+      &:hover { background: #efeaff; }
+    }
+
+    mform-designer .dz-shell { min-height: 560px; }
   }
 
   .output {

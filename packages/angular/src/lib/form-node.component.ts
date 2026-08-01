@@ -246,6 +246,30 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                     }
                   </div>
                 }
+                @case ('tags') {
+                  <div class="mform-tags">
+                    @for (tag of tagValues(); track $index; let i = $index) {
+                      <span class="mform-tag">
+                        {{ tag }}
+                        <button
+                          type="button"
+                          (click)="removeTag(i)"
+                          [attr.aria-label]="'Remove ' + tag"
+                        >✕</button>
+                      </span>
+                    }
+                    <input
+                      class="mform-control mform-tag-input"
+                      type="text"
+                      [id]="controlId()"
+                      [placeholder]="field().placeholder || ''"
+                      [disabled]="field().disabled === true"
+                      [attr.aria-describedby]="describedBy()"
+                      (keydown.enter)="addTag($event)"
+                      (blur)="touch()"
+                    />
+                  </div>
+                }
                 @case ('file') {
                   <input
                     class="mform-control"
@@ -268,19 +292,29 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER } from './providers.js';
                   />
                 }
                 @default {
-                  <input
-                    class="mform-control"
-                    [type]="inputType()"
-                    [id]="controlId()"
-                    [value]="stringValue()"
-                    [placeholder]="field().placeholder || ''"
-                    [disabled]="field().disabled === true"
-                    [attr.aria-required]="required() || null"
-                    [attr.aria-invalid]="errors().length > 0 || null"
-                    [attr.aria-describedby]="describedBy()"
-                    (input)="setString($event)"
-                    (blur)="touch()"
-                  />
+                  <div class="mform-affix" [class.has-affix]="prefix() || suffix()">
+                    @if (prefix(); as p) {
+                      <span class="mform-prefix" aria-hidden="true">{{ p }}</span>
+                    }
+                    <input
+                      class="mform-control"
+                      [type]="inputType()"
+                      [id]="controlId()"
+                      [value]="stringValue()"
+                      [placeholder]="field().placeholder || ''"
+                      [disabled]="field().disabled === true"
+                      [attr.step]="field().type === 'currency' ? '0.01' : null"
+                      [attr.inputmode]="field().type === 'currency' ? 'decimal' : null"
+                      [attr.aria-required]="required() || null"
+                      [attr.aria-invalid]="errors().length > 0 || null"
+                      [attr.aria-describedby]="describedBy()"
+                      (input)="setString($event)"
+                      (blur)="touch()"
+                    />
+                    @if (suffix(); as s) {
+                      <span class="mform-suffix" aria-hidden="true">{{ s }}</span>
+                    }
+                  </div>
                 }
               }
               @if (field().description) {
@@ -583,6 +617,36 @@ export class FormNodeComponent {
   setFiles(event: Event): void {
     const files = (event.target as HTMLInputElement).files;
     this.setValue(files ? Array.from(files).map((f) => f.name) : []);
+  }
+
+  prefix(): string | null {
+    const value = this.node().props?.['prefix'];
+    return typeof value === 'string' && value ? value : null;
+  }
+
+  suffix(): string | null {
+    const value = this.node().props?.['suffix'];
+    return typeof value === 'string' && value ? value : null;
+  }
+
+  tagValues(): string[] {
+    const value = this.value();
+    return Array.isArray(value) ? value.map(String) : [];
+  }
+
+  addTag(event: Event): void {
+    event.preventDefault();
+    const input = event.target as HTMLInputElement;
+    const tag = input.value.trim();
+    if (!tag) return;
+    this.setValue([...this.tagValues(), tag]);
+    input.value = '';
+  }
+
+  removeTag(index: number): void {
+    const next = [...this.tagValues()];
+    next.splice(index, 1);
+    this.setValue(next);
   }
 
   touch(): void {

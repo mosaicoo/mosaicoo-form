@@ -9,7 +9,9 @@
     "declarationMap": false,
     "paths": {
       "@mosaicoo/form-angular": ["../../packages/angular/src/public-api.ts"],
-      "@mosaicoo/form-core": ["../../packages/core/src/index.ts"]
+      "@mosaicoo/form-angular/designer": ["../../packages/angular/designer/src/public-api.ts"],
+      "@mosaicoo/form-core": ["../../packages/core/src/index.ts"],
+      "@mosaicoo/form-core/interop": ["../../packages/core/src/interop/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],

@@ -30,6 +30,17 @@ export {
   SchemaVersionError,
   type MigrationResult,
 } from './schema/migrate.js';
+export {
+  duplicateNode,
+  generateKey,
+  getNodeAt,
+  insertNode,
+  moveNode,
+  parentOf,
+  removeNode,
+  updateNode,
+  type NodePath,
+} from './schema/edit.js';
 
 // Engine
 export {

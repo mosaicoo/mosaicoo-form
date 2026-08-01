@@ -39,6 +39,24 @@ export class MyPage {}
   the form adopts your design system; override `[labels]` and `[messages]`
   to localize.
 
+## Designer
+
+Visual authoring ships as a **separate entry point** — apps that only render
+never load it:
+
+```ts
+import { FormDesignerComponent } from '@mosaicoo/form-angular/designer';
+```
+
+```html
+<mform-designer [source]="definition" (schemaChanged)="save($event)" />
+```
+
+Palette, canvas with selection, structure tree, property inspector,
+undo/redo (Ctrl+Z/Y), duplicate/delete/move, live schema diagnostics,
+import/export and a Preview mode with test data. The host owns persistence:
+`schemaChanged` hands you the versioned schema document.
+
 ## Extending
 
 ```ts

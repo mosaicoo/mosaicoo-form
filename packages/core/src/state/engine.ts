@@ -1,5 +1,5 @@
 import type { Condition, FieldNode, FormSchema, InputField } from '../schema/types.js';
-import { collectInputs, walkSchema } from '../schema/walk.js';
+import { collectInputs, walkSchema, type WalkEntry } from '../schema/walk.js';
 import { cloneDeep } from '../util/clone.js';
 import {
   defaultMessageResolver,
@@ -47,9 +47,23 @@ export class FormEngine {
   private readonly listeners = new Set<(event: EngineEvent) => void>();
   private readonly options: EngineOptions;
 
+  // The schema is immutable within an engine instance, so the traversal is
+  // computed once — lookups stay O(1)/O(n) instead of re-walking per query.
+  private readonly entries: WalkEntry[];
+  private readonly inputEntries: Array<{ node: InputField; path: string; parents: FieldNode[] }>;
+  private readonly inputByPattern: Map<
+    string,
+    { node: InputField; path: string; parents: FieldNode[] }
+  >;
+
   constructor(schema: FormSchema, options: EngineOptions = {}) {
     this.schema = schema;
     this.options = options;
+    this.entries = [...walkSchema(schema)];
+    this.inputEntries = this.entries
+      .filter((e): e is WalkEntry & { node: InputField } => e.node.kind === 'input')
+      .map((e) => ({ node: e.node, path: e.path, parents: e.parents }));
+    this.inputByPattern = new Map(this.inputEntries.map((e) => [e.path, e]));
     this.data = this.buildInitialData(options.initialData);
     this.initialData = cloneDeep(this.data);
   }
@@ -134,13 +148,17 @@ export class FormEngine {
    * condition matches, and every ancestor container is visible too.
    */
   isVisible(nodeKeyOrPath: string): boolean {
-    const pattern = toPattern(nodeKeyOrPath);
-    for (const entry of walkSchema(this.schema)) {
-      const matches =
-        entry.node.kind === 'input'
-          ? entry.path === nodeKeyOrPath || entry.path === pattern
-          : entry.node.key === nodeKeyOrPath;
-      if (!matches) continue;
+    const input =
+      this.inputByPattern.get(nodeKeyOrPath) ??
+      this.inputByPattern.get(toPattern(nodeKeyOrPath));
+    if (input) {
+      return (
+        this.isNodeVisible(input.node) &&
+        input.parents.every((parent) => this.isNodeVisible(parent))
+      );
+    }
+    for (const entry of this.entries) {
+      if (entry.node.kind === 'input' || entry.node.key !== nodeKeyOrPath) continue;
       return (
         this.isNodeVisible(entry.node) &&
         entry.parents.every((parent) => this.isNodeVisible(parent))
@@ -168,7 +186,7 @@ export class FormEngine {
   /** Validates every visible input field (array rows included). */
   validate(): FieldError[] {
     const next: FieldError[] = [];
-    for (const { node, path, parents } of collectInputs(this.schema)) {
+    for (const { node, path, parents } of this.inputEntries) {
       if (!this.isInputVisible(node, parents)) continue;
       for (const concrete of this.expandPattern(path)) {
         next.push(...this.runFieldValidators(node, concrete));
@@ -181,8 +199,7 @@ export class FormEngine {
 
   /** Re-validates one field (concrete row paths accepted), patching in place. */
   validateField(path: string): FieldError[] {
-    const pattern = toPattern(path);
-    const entry = collectInputs(this.schema).find((e) => e.path === pattern);
+    const entry = this.inputByPattern.get(toPattern(path));
     if (!entry) return [];
     const fieldErrors = this.isInputVisible(entry.node, entry.parents)
       ? this.runFieldValidators(entry.node, path)
@@ -193,13 +210,27 @@ export class FormEngine {
   }
 
   /**
-   * Validates only the visible inputs inside one container (by key), patching
-   * the error list in place. Used for per-step validation in wizard forms.
+   * Validates only the visible inputs inside one container, patching the
+   * error list in place. Used for per-step validation in wizard forms.
+   * Accepts the container's data path; falls back to key matching so layout
+   * containers (which have no own path) remain addressable.
    */
-  validateContainer(containerKey: string): FieldError[] {
+  validateContainer(containerKeyOrPath: string): FieldError[] {
+    const container = this.entries.find(
+      (entry) =>
+        entry.node.kind === 'container' &&
+        (entry.path === containerKeyOrPath || entry.node.key === containerKeyOrPath) &&
+        // Prefer an exact path match; key match only when paths don't collide.
+        (entry.path === containerKeyOrPath ||
+          !this.entries.some(
+            (other) => other !== entry && other.node.kind === 'container' &&
+              other.path === containerKeyOrPath,
+          )),
+    );
+    const target = container?.node;
     const inside: Array<{ node: InputField; path: string; parents: FieldNode[] }> = [];
-    for (const entry of collectInputs(this.schema)) {
-      if (entry.parents.some((p) => p.kind === 'container' && p.key === containerKey)) {
+    for (const entry of this.inputEntries) {
+      if (target && entry.parents.includes(target)) {
         inside.push(entry);
       }
     }
@@ -228,7 +259,7 @@ export class FormEngine {
     const errors = this.validate();
     const data = this.getData();
     if (this.schema.settings?.clearOnHide) {
-      for (const { node, path, parents } of collectInputs(this.schema)) {
+      for (const { node, path, parents } of this.inputEntries) {
         if (this.isInputVisible(node, parents)) continue;
         for (const concrete of this.expandPattern(path)) deletePath(data, concrete);
       }
@@ -262,7 +293,7 @@ export class FormEngine {
 
   private buildInitialData(seed?: Record<string, unknown>): Record<string, unknown> {
     const data: Record<string, unknown> = {};
-    for (const entry of walkSchema(this.schema)) {
+    for (const entry of this.entries) {
       if (entry.path.includes('*')) continue; // row defaults are applied per row
       if (entry.node.kind === 'input' && entry.node.defaultValue !== undefined) {
         writePath(data, entry.path, cloneDeep(entry.node.defaultValue));
@@ -277,7 +308,7 @@ export class FormEngine {
   /** Default row for an `array` container, from its template children. */
   private buildRowDefaults(path: string): Record<string, unknown> {
     const row: Record<string, unknown> = {};
-    for (const entry of walkSchema(this.schema)) {
+    for (const entry of this.entries) {
       if (
         entry.node.kind !== 'container' ||
         entry.node.dataScope !== 'array' ||

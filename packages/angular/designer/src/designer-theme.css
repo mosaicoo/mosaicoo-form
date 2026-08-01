@@ -1,0 +1,285 @@
+/*
+ * Designer theme — same token strategy as the runtime (--mform-* with
+ * self-contained fallbacks); the host's design system overrides tokens.
+ */
+
+.dz-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 480px;
+  font-family: var(--mform-font, system-ui, 'Segoe UI', sans-serif);
+  color: var(--mform-text, #1f1b2e);
+  background: var(--mform-bg, #f6f5fa);
+  border: 1px solid var(--mform-border, #d9d5e6);
+  border-radius: var(--mform-radius, 10px);
+  overflow: hidden;
+}
+
+/* -- toolbar --------------------------------------------------------------- */
+
+.dz-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--mform-surface, #fff);
+  border-bottom: 1px solid var(--mform-border, #d9d5e6);
+}
+
+.dz-tools { display: flex; align-items: center; gap: 6px; }
+
+.dz-toolbar button {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dz-toolbar button:hover:not(:disabled) { background: var(--mform-bg, #f6f5fa); }
+.dz-toolbar button:disabled { opacity: 0.35; cursor: default; }
+
+.dz-toolbar .dz-primary {
+  background: var(--mform-primary, #6d4bd0);
+  color: var(--mform-primary-contrast, #fff);
+}
+
+.dz-sep { width: 1px; height: 18px; background: var(--mform-border, #d9d5e6); }
+
+.dz-diag-badge { color: #b45309; font-weight: 600; }
+
+/* -- diagnostics ----------------------------------------------------------- */
+
+.dz-diagnostics {
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 8px 14px;
+  background: #fdf5ef;
+  border-bottom: 1px solid var(--mform-border, #d9d5e6);
+  font-size: 12px;
+}
+
+.dz-diag { padding: 2px 0; color: #9a3412; }
+.dz-diag.is-warning { color: #92400e; }
+.dz-diag code { font-weight: 600; margin-right: 6px; }
+.dz-diag em { color: var(--mform-muted, #6b6580); margin-left: 6px; }
+
+/* -- dialogs --------------------------------------------------------------- */
+
+.dz-dialog {
+  padding: 14px;
+  background: var(--mform-surface, #fff);
+  border-bottom: 1px solid var(--mform-border, #d9d5e6);
+}
+
+.dz-dialog h4 { margin: 0 0 8px; font-size: 13px; }
+
+.dz-dialog textarea {
+  width: 100%;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  border: 1px solid var(--mform-border, #d9d5e6);
+  border-radius: 8px;
+  padding: 10px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.dz-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+.dz-dialog-actions button {
+  font: inherit; font-size: 13px; padding: 7px 14px;
+  border: 1px solid var(--mform-border, #d9d5e6); border-radius: 8px;
+  background: none; cursor: pointer;
+}
+
+.dz-dialog-actions .dz-primary {
+  background: var(--mform-primary, #6d4bd0);
+  color: var(--mform-primary-contrast, #fff);
+  border-color: transparent;
+}
+
+.dz-import-error { color: var(--mform-danger, #c62842); font-size: 12px; }
+
+/* -- body layout ----------------------------------------------------------- */
+
+.dz-body {
+  display: grid;
+  grid-template-columns: 240px 1fr 280px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* -- palette + tree --------------------------------------------------------- */
+
+.dz-palette {
+  border-right: 1px solid var(--mform-border, #d9d5e6);
+  background: var(--mform-surface, #fff);
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.dz-palette h4 { margin: 4px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mform-muted, #6b6580); }
+
+.dz-group { margin-bottom: 10px; }
+.dz-group-label { font-size: 11px; color: var(--mform-muted, #6b6580); }
+.dz-group-entries { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+
+.dz-palette-item {
+  display: flex; align-items: center; gap: 8px;
+  font: inherit; font-size: 13px; text-align: left;
+  padding: 6px 8px; border: none; border-radius: 8px;
+  background: none; color: inherit; cursor: pointer;
+}
+
+.dz-palette-item:hover { background: var(--mform-bg, #f6f5fa); }
+
+.dz-icon {
+  width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--mform-border, #d9d5e6); border-radius: 6px; font-size: 11px;
+}
+
+.dz-tree { display: flex; flex-direction: column; gap: 1px; }
+
+.dz-tree-item {
+  font: inherit; font-size: 12px; text-align: left;
+  padding: 4px 8px; border: none; border-radius: 6px;
+  background: none; color: inherit; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.dz-tree-item:hover { background: var(--mform-bg, #f6f5fa); }
+.dz-tree-item.is-selected { background: var(--mform-primary, #6d4bd0); color: var(--mform-primary-contrast, #fff); }
+
+/* -- canvas ---------------------------------------------------------------- */
+
+.dz-canvas {
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dz-canvas-empty, .dz-empty {
+  color: var(--mform-muted, #6b6580);
+  font-size: 13px;
+  border: 1px dashed var(--mform-border, #d9d5e6);
+  border-radius: var(--mform-radius, 10px);
+  padding: 18px;
+  text-align: center;
+}
+
+.dz-node {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--mform-radius, 10px);
+  padding: 20px 10px 10px;
+  cursor: pointer;
+  background: var(--mform-surface, #fff);
+}
+
+.dz-node:hover { border-color: var(--mform-border, #d9d5e6); }
+
+.dz-node.is-selected {
+  border-color: var(--mform-primary, #6d4bd0);
+  box-shadow: 0 0 0 1px var(--mform-primary, #6d4bd0);
+}
+
+.dz-chip {
+  position: absolute;
+  top: 2px;
+  left: 10px;
+  font-size: 10px;
+  color: var(--mform-muted, #6b6580);
+  pointer-events: none;
+}
+
+.dz-node.is-selected > .dz-chip { color: var(--mform-primary, #6d4bd0); font-weight: 600; }
+
+.dz-children { display: flex; flex-direction: column; gap: 8px; }
+
+.dz-columns { display: grid; gap: 10px; }
+
+.dz-column {
+  display: flex; flex-direction: column; gap: 8px;
+  border: 1px dashed var(--mform-border, #d9d5e6);
+  border-radius: 8px; padding: 8px; min-height: 40px;
+}
+
+.dz-tabbar { display: flex; gap: 4px; margin-bottom: 8px; border-bottom: 2px solid var(--mform-border, #d9d5e6); }
+
+.dz-tab {
+  font: inherit; font-size: 12px; padding: 5px 12px;
+  border: none; background: none; color: var(--mform-muted, #6b6580); cursor: pointer;
+}
+
+.dz-tab.is-active {
+  color: var(--mform-primary, #6d4bd0); font-weight: 600;
+  border-bottom: 2px solid var(--mform-primary, #6d4bd0); margin-bottom: -2px;
+}
+
+.dz-leaf { pointer-events: none; }
+
+/* -- inspector ------------------------------------------------------------- */
+
+.dz-props {
+  border-left: 1px solid var(--mform-border, #d9d5e6);
+  background: var(--mform-surface, #fff);
+  overflow-y: auto;
+}
+
+.dz-props-empty { margin: 12px; }
+
+.dz-inspector { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+.dz-inspector h3 { margin: 0; font-size: 13px; }
+.dz-inspector h3 code { color: var(--mform-muted, #6b6580); font-weight: 400; }
+
+.dz-prop { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.dz-prop span { color: var(--mform-muted, #6b6580); }
+
+.dz-prop input, .dz-prop select, .dz-prop textarea {
+  font: inherit; font-size: 13px;
+  padding: 7px 9px;
+  border: 1px solid var(--mform-border, #d9d5e6);
+  border-radius: 8px;
+  background: #fff;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.dz-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.dz-check input { accent-color: var(--mform-primary, #6d4bd0); }
+
+.dz-section { border-top: 1px solid var(--mform-border, #d9d5e6); padding-top: 8px; }
+.dz-section summary { font-size: 12px; font-weight: 600; cursor: pointer; margin-bottom: 8px; }
+.dz-section .dz-prop { margin-bottom: 8px; }
+
+.dz-option-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.dz-option-row input { flex: 1; min-width: 0; font-size: 12px; padding: 6px 8px;
+  border: 1px solid var(--mform-border, #d9d5e6); border-radius: 6px; }
+.dz-option-row button { border: none; background: none; cursor: pointer; color: var(--mform-muted, #6b6580); }
+
+.dz-add {
+  font: inherit; font-size: 12px;
+  border: 1px dashed var(--mform-primary, #6d4bd0);
+  color: var(--mform-primary, #6d4bd0);
+  background: none; border-radius: 8px; padding: 6px 10px; cursor: pointer;
+}
+
+/* -- preview --------------------------------------------------------------- */
+
+.dz-preview { padding: 20px; overflow-y: auto; }
+
+.dz-preview-data { margin-top: 16px; font-size: 12px; }
+.dz-preview-data pre {
+  background: var(--mform-surface, #fff);
+  border: 1px solid var(--mform-border, #d9d5e6);
+  border-radius: 8px; padding: 10px; overflow-x: auto;
+}
