@@ -293,6 +293,58 @@ describe('FormEngine', () => {
     expect(engine.getValue('grandTotal')).toBe(30);
   });
 
+  it('resolves conditions inside rows against the ROW, not the root', () => {
+    const rowSchema: FormSchema = {
+      version: 1,
+      fields: [
+        { kind: 'input', key: 'tipo', type: 'text', dataType: 'string', defaultValue: 'raiz' },
+        {
+          kind: 'container', key: 'itens', type: 'datagrid', dataScope: 'array',
+          children: [
+            { kind: 'input', key: 'tipo', type: 'text', dataType: 'string' },
+            {
+              kind: 'input', key: 'detalhe', type: 'text', dataType: 'string',
+              conditional: { show: true, op: 'eq', field: 'tipo', value: 'especial' },
+              validators: [{ type: 'required' }],
+            },
+            {
+              kind: 'input', key: 'nota', type: 'text', dataType: 'string',
+              conditional: { show: true, expression: "tipo == 'especial'" },
+            },
+          ],
+        },
+      ],
+    };
+    const engine = createFormEngine(rowSchema);
+    engine.addRow('itens');
+    engine.setValue('itens.0.tipo', 'especial');
+    engine.setValue('itens.1.tipo', 'comum');
+
+    // simple and expression conditions both read the row's own `tipo`
+    expect(engine.isVisible('itens.0.detalhe')).toBe(true);
+    expect(engine.isVisible('itens.1.detalhe')).toBe(false);
+    expect(engine.isVisible('itens.0.nota')).toBe(true);
+    expect(engine.isVisible('itens.1.nota')).toBe(false);
+
+    // required only applies to the row where the field is visible
+    const errors = engine.validate();
+    expect(errors.map((e) => e.path)).toEqual(['itens.0.detalhe']);
+  });
+
+  it('applies length rules to arrays (files, tags, multi-select)', () => {
+    const arraySchema: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'input', key: 'fotos', type: 'file', label: 'Fotos', dataType: 'array',
+        validators: [{ type: 'maxLength', value: 2 }],
+      }],
+    };
+    const engine = createFormEngine(arraySchema, { initialData: { fotos: ['a', 'b', 'c'] } });
+    expect(engine.validate().map((e) => e.rule)).toEqual(['maxLength']);
+    engine.setValue('fotos', ['a']);
+    expect(engine.validate()).toEqual([]);
+  });
+
   it('evaluates expression conditions for visibility', () => {
     const exprSchema: FormSchema = {
       version: 1,

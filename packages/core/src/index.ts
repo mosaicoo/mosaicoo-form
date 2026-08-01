@@ -7,6 +7,7 @@ export type {
   FieldKind,
   FieldNode,
   FieldOption,
+  FileConstraints,
   FormatSpec,
   FormSchema,
   FormSettings,
@@ -50,6 +51,7 @@ export {
 export {
   createFormEngine,
   evaluateCondition,
+  evaluateConditionWith,
   FormEngine,
   type EngineEvent,
   type EngineOptions,

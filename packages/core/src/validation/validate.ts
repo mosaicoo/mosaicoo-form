@@ -104,13 +104,14 @@ export function validateFieldValue(
     if (empty) continue;
 
     switch (spec.type) {
+      // Length rules apply to strings AND arrays (tags, files, multi-select).
       case 'minLength':
-        if (typeof value === 'string' && value.length < spec.value) {
+        if (measurable(value) && length(value) < spec.value) {
           errors.push({ path, rule: 'minLength', message: resolve('minLength', field, spec) });
         }
         break;
       case 'maxLength':
-        if (typeof value === 'string' && value.length > spec.value) {
+        if (measurable(value) && length(value) > spec.value) {
           errors.push({ path, rule: 'maxLength', message: resolve('maxLength', field, spec) });
         }
         break;
@@ -158,6 +159,14 @@ export function validateFieldValue(
     }
   }
   return errors;
+}
+
+function measurable(value: unknown): value is string | unknown[] {
+  return typeof value === 'string' || Array.isArray(value);
+}
+
+function length(value: string | unknown[]): number {
+  return value.length;
 }
 
 const regexpCache = new Map<string, RegExp | null>();

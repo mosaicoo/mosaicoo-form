@@ -181,10 +181,76 @@ textarea.mform-control { min-height: 72px; resize: vertical; }
   to { background-position: -200% 0; }
 }
 
-.mform-file-name {
+/* -- file / image lists ---------------------------------------------------- */
+
+.mform-files {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mform-files.is-gallery {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mform-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 12px;
   color: var(--mform-muted, #6b6580);
-  padding: 2px 0;
+}
+
+.mform-files.is-gallery .mform-file {
+  flex-direction: column;
+  gap: 4px;
+  width: var(--mform-thumb-size, 96px);
+  text-align: center;
+  position: relative;
+}
+
+.mform-thumb {
+  width: var(--mform-thumb-size, 96px);
+  height: var(--mform-thumb-size, 96px);
+  object-fit: cover;
+  border-radius: var(--mform-control-radius, 8px);
+  border: 1px solid var(--mform-border, #d9d5e6);
+  background: var(--mform-bg, #f6f5fa);
+}
+
+.mform-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.mform-file-remove {
+  border: none;
+  background: none;
+  color: var(--mform-muted, #6b6580);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 4px;
+}
+
+.mform-file-remove:hover { color: var(--mform-danger, #c62842); }
+
+.mform-files.is-gallery .mform-file-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: var(--mform-surface, #fff);
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgb(31 27 46 / 20%);
 }
 
 .mform-reference { position: relative; }

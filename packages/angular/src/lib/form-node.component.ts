@@ -1,4 +1,4 @@
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -28,6 +28,12 @@ import { MFORM_FIELD_COMPONENTS, MFORM_REMOTE_FETCHER, MFORM_UPLOAD } from './pr
 /** Rendering mode: `readonly` hides actions, `disabled` grays everything. */
 export type FormMode = 'edit' | 'readonly' | 'disabled';
 
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+}
+
 /**
  * Renders one schema node (input, container or static) and recurses into
  * children. State lives in the headless engine — this component only projects
@@ -39,7 +45,7 @@ export type FormMode = 'edit' | 'readonly' | 'disabled';
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   host: { class: 'mform-node' },
-  imports: [NgComponentOutlet],
+  imports: [NgComponentOutlet, NgTemplateOutlet],
   template: `
     @let n = node();
     @if (visible()) {
@@ -188,17 +194,21 @@ export type FormMode = 'edit' | 'readonly' | 'disabled';
                     class="mform-control"
                     [id]="controlId()"
                     [disabled]="controlDisabled()"
+                    [multiple]="field().multiple === true"
+                    [attr.size]="field().multiple ? 5 : null"
                     [attr.aria-required]="required() || null"
                     [attr.aria-invalid]="errors().length > 0 || null"
                     [attr.aria-describedby]="describedBy()"
                     (change)="setSelect($event)"
                     (blur)="touch()"
                   >
-                    <option value="" [selected]="stringValue() === ''"></option>
+                    @if (!field().multiple) {
+                      <option value="" [selected]="stringValue() === ''"></option>
+                    }
                     @for (option of options(); track option.value) {
                       <option
                         [value]="option.value"
-                        [selected]="stringValue() === '' + option.value"
+                        [selected]="isSelected(option.value)"
                       >
                         {{ option.label }}
                       </option>
@@ -283,23 +293,10 @@ export type FormMode = 'edit' | 'readonly' | 'disabled';
                   </div>
                 }
                 @case ('file') {
-                  <input
-                    class="mform-control"
-                    type="file"
-                    multiple
-                    [id]="controlId()"
-                    [disabled]="controlDisabled() || uploading()"
-                    [attr.aria-busy]="uploading() || null"
-                    [attr.aria-describedby]="describedBy()"
-                    (change)="setFiles($event)"
-                    (blur)="touch()"
-                  />
-                  @if (uploading()) {
-                    <div class="mform-desc" role="status">Uploading…</div>
-                  }
-                  @for (name of fileNames(); track $index) {
-                    <div class="mform-file-name">📎 {{ name }}</div>
-                  }
+                  <ng-container *ngTemplateOutlet="fileControl" />
+                }
+                @case ('image') {
+                  <ng-container *ngTemplateOutlet="fileControl" />
                 }
                 @case ('reference') {
                   <div class="mform-reference">
@@ -374,6 +371,51 @@ export type FormMode = 'edit' | 'readonly' | 'disabled';
         }
       }
     }
+
+    <!-- File/image control: same markup for both types, thumbnails when the
+         stored reference points at an image. -->
+    <ng-template #fileControl>
+      <input
+        class="mform-control"
+        type="file"
+        [id]="controlId()"
+        [multiple]="field().multiple !== false"
+        [attr.accept]="acceptAttr()"
+        [disabled]="controlDisabled() || uploading()"
+        [attr.aria-busy]="uploading() || null"
+        [attr.aria-describedby]="describedBy()"
+        (change)="setFiles($event)"
+        (blur)="touch()"
+      />
+      @if (uploading()) {
+        <div class="mform-desc" role="status">Uploading…</div>
+      }
+      @if (fileRejection(); as rejection) {
+        <div class="mform-error" role="alert">{{ rejection }}</div>
+      }
+      @if (fileEntries().length > 0) {
+        <ul class="mform-files" [class.is-gallery]="showThumbnails()">
+          @for (entry of fileEntries(); track $index; let i = $index) {
+            <li class="mform-file">
+              @if (showThumbnails() && entry.url) {
+                <img class="mform-thumb" [src]="entry.url" [alt]="entry.name" loading="lazy" />
+              } @else {
+                <span class="mform-file-icon" aria-hidden="true">📎</span>
+              }
+              <span class="mform-file-name" [title]="entry.name">{{ entry.name }}</span>
+              @if (interactive()) {
+                <button
+                  type="button"
+                  class="mform-file-remove"
+                  (click)="removeFile(i)"
+                  [attr.aria-label]="'Remove ' + entry.name"
+                >✕</button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </ng-template>
   `,
 })
 export class FormNodeComponent {
@@ -702,7 +744,19 @@ export class FormNodeComponent {
   }
 
   setSelect(event: Event): void {
-    this.setValue((event.target as HTMLSelectElement).value);
+    const select = event.target as HTMLSelectElement;
+    if (this.field().multiple) {
+      this.setValue(Array.from(select.selectedOptions, (option) => option.value));
+      return;
+    }
+    this.setValue(select.value);
+  }
+
+  /** Selection state for single and multi-value choice fields. */
+  isSelected(optionValue: string | number | boolean): boolean {
+    const value = this.value();
+    if (Array.isArray(value)) return value.some((item) => `${item}` === `${optionValue}`);
+    return this.stringValue() === `${optionValue}`;
   }
 
   setChecked(event: Event): void {
@@ -714,33 +768,87 @@ export class FormNodeComponent {
     this.setValue({ ...this.mapValue(), [option]: checked });
   }
 
+  /** Client-side rejection message (size/type), cleared on the next pick. */
+  readonly fileRejection = signal<string | null>(null);
+
+  acceptAttr(): string | null {
+    const accept = this.field().files?.accept;
+    if (accept) return accept;
+    return this.field().type === 'image' ? 'image/*' : null;
+  }
+
   setFiles(event: Event): void {
-    const files = (event.target as HTMLInputElement).files;
-    const list = files ? Array.from(files) : [];
-    if (!this.uploader || list.length === 0) {
+    const input = event.target as HTMLInputElement;
+    const picked = input.files ? Array.from(input.files) : [];
+    this.fileRejection.set(null);
+    if (picked.length === 0) return;
+
+    // Client-side guards give immediate feedback; the back end stays the
+    // authoritative check (file COUNT is a real rule via maxLength).
+    const maxSize = this.field().files?.maxSize;
+    const tooBig = maxSize ? picked.filter((file) => file.size > maxSize) : [];
+    const list = maxSize ? picked.filter((file) => file.size <= maxSize) : picked;
+    if (tooBig.length > 0) {
+      this.fileRejection.set(
+        `${tooBig.map((f) => f.name).join(', ')} — above ${formatBytes(maxSize!)}`,
+      );
+    }
+    if (list.length === 0) {
+      input.value = '';
+      return;
+    }
+
+    const previous = this.fileEntries();
+    const append = this.field().multiple !== false;
+    if (!this.uploader) {
       // no host uploader: only file names are stored
-      this.setValue(list.map((f) => f.name));
+      const names = list.map((f) => f.name);
+      this.setValue(append ? [...previous.map((e) => e.name), ...names] : names);
       return;
     }
     const field = this.field();
     const path = this.path();
     this.uploading.set(true);
     Promise.all(list.map((file) => this.uploader!(file, { field, path })))
-      .then((refs) => this.setValue(refs))
+      .then((refs) => {
+        const current = append ? (this.value() as unknown[] | undefined) ?? [] : [];
+        this.setValue([...current, ...refs]);
+      })
       .catch(() => {}) // host upload failure keeps the previous value
       .finally(() => { this.uploading.set(false); this.changeDetector.markForCheck();
         this.notify()(); });
   }
 
-  /** Names shown under a `file` control (refs or plain names). */
-  fileNames(): string[] {
+  /** Normalized view of the stored value: name + optional preview url. */
+  fileEntries(): Array<{ name: string; url: string | null }> {
     const value = this.value();
     if (!Array.isArray(value)) return [];
-    return value.map((item) =>
-      typeof item === 'object' && item !== null
-        ? String((item as { name?: unknown }).name ?? '')
-        : String(item),
-    );
+    return value.map((item) => {
+      if (typeof item === 'object' && item !== null) {
+        const ref = item as { name?: unknown; url?: unknown };
+        return {
+          name: String(ref.name ?? ''),
+          url: typeof ref.url === 'string' ? ref.url : null,
+        };
+      }
+      const name = String(item);
+      // A bare string that already looks like a URL doubles as the preview.
+      return { name, url: /^(https?:|data:image\/|blob:)/.test(name) ? name : null };
+    });
+  }
+
+  showThumbnails(): boolean {
+    const field = this.field();
+    if (field.files?.preview === false) return false;
+    return field.type === 'image' || field.files?.preview === true;
+  }
+
+  removeFile(index: number): void {
+    const value = this.value();
+    if (!Array.isArray(value)) return;
+    const next = [...value];
+    next.splice(index, 1);
+    this.setValue(next);
   }
 
   prefix(): string | null {

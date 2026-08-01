@@ -97,6 +97,64 @@ describe('FormDesignerComponent', () => {
     expect(designer.diagnostics().map((d) => d.code)).toContain('duplicate-key');
   });
 
+  it('docks panels, applies presets and persists the workspace layout', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    expect(designer.dockedPanels('left')).toEqual(['palette', 'structure']);
+    expect(designer.dockedPanels('right')).toEqual(['properties']);
+
+    designer.dock('palette', 'right');
+    await settle(fixture);
+    expect(designer.dockedPanels('left')).toEqual(['structure']);
+    expect(designer.dockedPanels('right')).toEqual(['palette', 'properties']);
+
+    designer.applyPreset('canvas');
+    await settle(fixture);
+    expect(designer.dockedPanels('left')).toEqual([]);
+    expect(designer.dockedPanels('right')).toEqual([]);
+    expect(designer.bodyColumns()).toBe('1fr');
+
+    designer.resetLayout();
+    expect(designer.dockedPanels('left')).toEqual(['palette', 'structure']);
+    expect(localStorage.getItem('mform-designer-layout')).toContain('"palette":"left"');
+  });
+
+  it('collapses palette groups, keeping only the first open', async () => {
+    const fixture = await create();
+    const designer = fixture.componentInstance;
+    const groups = designer.catalog().map((g) => g.label);
+    expect(designer.isGroupOpen(groups[0]!)).toBe(true);
+    expect(designer.isGroupOpen(groups[1]!)).toBe(false);
+
+    designer.toggleGroup(groups[1]!);
+    await settle(fixture);
+    expect(designer.isGroupOpen(groups[1]!)).toBe(true);
+    // the rendered palette only lists entries of open groups
+    const rendered = fixture.nativeElement.querySelectorAll('.dz-palette-item').length;
+    expect(rendered).toBe(
+      designer.catalog()[0]!.entries.length + designer.catalog()[1]!.entries.length,
+    );
+  });
+
+  it('edits props of custom field types through the inspector patch', async () => {
+    const custom: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'input', key: 'quadro', type: 'kanban', dataType: 'object',
+        props: { columns: ['A', 'B'] },
+      }],
+    };
+    const fixture = await create(custom);
+    const designer = fixture.componentInstance;
+    designer.select([0]);
+    designer.applyPatch({ patch: { props: { columns: ['Ideias', 'Feito', 'Arquivado'] } } });
+    await settle(fixture);
+    expect((designer.draft().fields[0] as InputField).props).toEqual({
+      columns: ['Ideias', 'Feito', 'Arquivado'],
+    });
+    expect(designer.diagnostics()).toEqual([]);
+  });
+
   it('imports a legacy definition and re-exports the edited schema', async () => {
     const fixture = await create();
     const designer = fixture.componentInstance;

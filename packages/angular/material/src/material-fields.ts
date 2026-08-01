@@ -184,6 +184,7 @@ export class MatTextFieldComponent extends MaterialFieldBase {
       <mat-select
         [ngModel]="value()"
         [errorStateMatcher]="errorMatcher"
+        [multiple]="field().multiple === true"
         [required]="required()"
         [disabled]="disabled()"
         (ngModelChange)="setValue($event)"

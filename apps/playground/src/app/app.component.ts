@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { FormRendererComponent } from '@mosaicoo/form-angular';
-import { FormDesignerComponent } from '@mosaicoo/form-angular/designer';
+import { FormDesignerComponent, type CatalogGroup } from '@mosaicoo/form-angular/designer';
+import { generateKey } from '@mosaicoo/form-core';
 import type {
   FieldOption,
   FormSchema,
@@ -180,6 +181,62 @@ const EXAMPLE_CRM = {
   ],
 } as const;
 
+/**
+ * Exemplo “Extensões”: componente externo (kanban) como campo, multi-seleção,
+ * galeria de imagens e condicional resolvida por LINHA dentro do datagrid.
+ */
+const EXAMPLE_EXTENSOES = {
+  version: 1,
+  fields: [
+    {
+      kind: 'input', key: 'quadro', type: 'kanban', label: 'Planejamento (componente do host)',
+      dataType: 'object',
+      description: 'Componente externo registrado pela aplicação — a lib não o conhece',
+      props: { columns: ['Backlog', 'Em curso', 'Concluído'] },
+    },
+    {
+      kind: 'input', key: 'canais', type: 'select', label: 'Canais de contato', dataType: 'array',
+      multiple: true,
+      description: 'Segure Ctrl/Cmd para escolher vários',
+      options: [
+        { label: 'E-mail', value: 'email' },
+        { label: 'Telefone', value: 'telefone' },
+        { label: 'WhatsApp', value: 'whatsapp' },
+        { label: 'Presencial', value: 'presencial' },
+      ],
+      validators: [{ type: 'minLength', value: 1 }],
+    },
+    {
+      kind: 'input', key: 'galeria', type: 'image', label: 'Galeria (thumbnails)',
+      dataType: 'array',
+      files: { accept: 'image/*', maxSize: 2 * 1024 * 1024 },
+      description: 'Miniaturas com remoção; até 2 MB por arquivo',
+      validators: [{ type: 'maxLength', value: 4 }],
+    },
+    {
+      kind: 'container', key: 'tarefas', type: 'datagrid', dataScope: 'array', label: 'Tarefas',
+      children: [
+        { kind: 'input', key: 'titulo', type: 'text', label: 'Título', dataType: 'string' },
+        {
+          kind: 'input', key: 'prioridade', type: 'select', label: 'Prioridade', dataType: 'string',
+          options: [
+            { label: 'Normal', value: 'normal' },
+            { label: 'Urgente', value: 'urgente' },
+          ],
+          defaultValue: 'normal',
+        },
+        {
+          kind: 'input', key: 'justificativa', type: 'text', label: 'Por que é urgente?',
+          dataType: 'string',
+          conditional: { show: true, expression: "prioridade == 'urgente'" },
+          validators: [{ type: 'required' }],
+        },
+      ],
+    },
+    { kind: 'static', key: 'enviar', type: 'button', label: 'Enviar', props: { action: 'submit' } },
+  ],
+} as const;
+
 /** Mensagens de validação em PT-BR — demonstração do MessageResolver do host. */
 const MENSAGENS_PT_BR: Record<string, string> = {
   required: '{{label}} é obrigatório',
@@ -235,6 +292,7 @@ const MENSAGENS_PT_BR: Record<string, string> = {
         <button type="button" class="example" (click)="selectExample()">Form de exemplo</button>
         <button type="button" class="example" (click)="selectWizardExample()">Exemplo wizard</button>
         <button type="button" class="example" (click)="selectCrmExample()">Exemplo CRM (avançado)</button>
+        <button type="button" class="example" (click)="selectExtensoesExample()">Exemplo extensões</button>
         <label class="theme-toggle">
           <input type="checkbox" [checked]="hostTheme()" (change)="hostTheme.set(!hostTheme())" />
           Tema do host (ponte de DS)
@@ -254,6 +312,7 @@ const MENSAGENS_PT_BR: Record<string, string> = {
               <mform-designer
                 [schema]="editedSchema()"
                 [source]="editedSchema() ? null : source()"
+                [extraCatalog]="paletteDoHost"
                 (schemaChanged)="editedSchema.set($event)"
               />
             } @else {
@@ -389,6 +448,49 @@ export class AppComponent implements OnInit {
     this.resetView();
     this.source.set(EXAMPLE_CRM);
   }
+
+  selectExtensoesExample(): void {
+    this.selected.set(null);
+    this.resetView();
+    this.source.set(EXAMPLE_EXTENSOES);
+  }
+
+  /**
+   * Palette do HOST: os tipos custom registrados por DI também podem ser
+   * oferecidos no Designer via `extraCatalog` — a lib não os conhece.
+   */
+  readonly paletteDoHost: CatalogGroup[] = [
+    {
+      label: 'Componentes do host',
+      entries: [
+        {
+          type: 'kanban',
+          label: 'Quadro kanban',
+          icon: '▤',
+          create: (schema) => ({
+            kind: 'input',
+            key: generateKey(schema, 'quadro'),
+            type: 'kanban',
+            label: 'Quadro',
+            dataType: 'object',
+            props: { columns: ['A fazer', 'Fazendo', 'Feito'] },
+          }),
+        },
+        {
+          type: 'tags',
+          label: 'Tags (host)',
+          icon: '⌗',
+          create: (schema) => ({
+            kind: 'input',
+            key: generateKey(schema, 'tags'),
+            type: 'tags',
+            label: 'Tags',
+            dataType: 'array',
+          }),
+        },
+      ],
+    },
+  ];
 
   /** Validadores do host — o assíncrono simula checagem no servidor. */
   readonly validadores = {

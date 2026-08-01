@@ -191,10 +191,8 @@ export class FormEngine {
       this.inputByPattern.get(nodeKeyOrPath) ??
       this.inputByPattern.get(toPattern(nodeKeyOrPath));
     if (input) {
-      return (
-        this.isNodeVisible(input.node) &&
-        input.parents.every((parent) => this.isNodeVisible(parent))
-      );
+      // Concrete row paths make the condition resolve row-local values first.
+      return this.isInputVisible(input.node, input.parents, nodeKeyOrPath);
     }
     for (const entry of this.entries) {
       if (entry.node.kind === 'input' || entry.node.key !== nodeKeyOrPath) continue;
@@ -206,10 +204,19 @@ export class FormEngine {
     return false;
   }
 
-  private isNodeVisible(node: FieldNode): boolean {
+  /**
+   * Visibility of a single node. When `concretePath` addresses a row
+   * (`items.0.qty`), the condition resolves paths from the innermost row
+   * outwards — `qty` means THIS row's value, exactly like `calculate`.
+   */
+  private isNodeVisible(node: FieldNode, concretePath?: string): boolean {
     if (node.hidden) return false;
     if (!node.conditional) return true;
-    return evaluateCondition(node.conditional, this.data);
+    const resolve =
+      concretePath && /\.\d+(\.|$)/.test(concretePath)
+        ? this.scopedResolver(concretePath)
+        : makeDataResolver(this.data);
+    return evaluateConditionWith(node.conditional, resolve);
   }
 
   // -- validation -----------------------------------------------------------
@@ -226,8 +233,10 @@ export class FormEngine {
   validate(): FieldError[] {
     const next: FieldError[] = [];
     for (const { node, path, parents } of this.inputEntries) {
-      if (!this.isInputVisible(node, parents)) continue;
+      // Visibility is evaluated PER ROW: a field may be required in one row
+      // and hidden in another.
       for (const concrete of this.expandPattern(path)) {
+        if (!this.isInputVisible(node, parents, concrete)) continue;
         next.push(...this.runFieldValidators(node, concrete));
       }
     }
@@ -240,7 +249,7 @@ export class FormEngine {
   validateField(path: string): FieldError[] {
     const entry = this.inputByPattern.get(toPattern(path));
     if (!entry) return [];
-    const fieldErrors = this.isInputVisible(entry.node, entry.parents)
+    const fieldErrors = this.isInputVisible(entry.node, entry.parents, path)
       ? this.runFieldValidators(entry.node, path)
       : [];
     this.errors = [...this.errors.filter((e) => e.path !== path), ...fieldErrors];
@@ -276,9 +285,9 @@ export class FormEngine {
     const stepErrors: FieldError[] = [];
     const stepPaths = new Set<string>();
     for (const { node, path, parents } of inside) {
-      for (const concrete of this.expandPattern(path)) stepPaths.add(concrete);
-      if (!this.isInputVisible(node, parents)) continue;
       for (const concrete of this.expandPattern(path)) {
+        stepPaths.add(concrete);
+        if (!this.isInputVisible(node, parents, concrete)) continue;
         stepErrors.push(...this.runFieldValidators(node, concrete));
       }
     }
@@ -303,7 +312,7 @@ export class FormEngine {
   validateFieldAsync(path: string): Promise<FieldError[]> {
     const entry = this.inputByPattern.get(toPattern(path));
     if (!entry) return Promise.resolve([]);
-    if (!this.isInputVisible(entry.node, entry.parents)) {
+    if (!this.isInputVisible(entry.node, entry.parents, path)) {
       this.errors = this.errors.filter((e) => e.path !== path);
       this.emit({ type: 'validation', errors: this.getErrors() });
       return Promise.resolve([]);
@@ -356,16 +365,18 @@ export class FormEngine {
     this.errors = [];
     const paths: string[] = [];
     for (const { node, path, parents } of this.inputEntries) {
-      if (!this.isInputVisible(node, parents)) continue;
-      paths.push(...this.expandPattern(path));
+      for (const concrete of this.expandPattern(path)) {
+        if (this.isInputVisible(node, parents, concrete)) paths.push(concrete);
+      }
     }
     await Promise.all(paths.map((path) => this.validateFieldAsync(path)));
     const errors = this.getErrors();
     const data = this.getData();
     if (this.schema.settings?.clearOnHide) {
       for (const { node, path, parents } of this.inputEntries) {
-        if (this.isInputVisible(node, parents)) continue;
-        for (const concrete of this.expandPattern(path)) deletePath(data, concrete);
+        for (const concrete of this.expandPattern(path)) {
+          if (!this.isInputVisible(node, parents, concrete)) deletePath(data, concrete);
+        }
       }
     }
     return { ok: errors.length === 0, data, errors };
@@ -380,8 +391,9 @@ export class FormEngine {
     const data = this.getData();
     if (this.schema.settings?.clearOnHide) {
       for (const { node, path, parents } of this.inputEntries) {
-        if (this.isInputVisible(node, parents)) continue;
-        for (const concrete of this.expandPattern(path)) deletePath(data, concrete);
+        for (const concrete of this.expandPattern(path)) {
+          if (!this.isInputVisible(node, parents, concrete)) deletePath(data, concrete);
+        }
       }
     }
     return { ok: errors.length === 0, data, errors };
@@ -400,8 +412,15 @@ export class FormEngine {
     for (const listener of this.listeners) listener(event);
   }
 
-  private isInputVisible(node: InputField, parents: FieldNode[]): boolean {
-    return this.isNodeVisible(node) && parents.every((p) => this.isNodeVisible(p));
+  private isInputVisible(
+    node: InputField,
+    parents: FieldNode[],
+    concretePath?: string,
+  ): boolean {
+    return (
+      this.isNodeVisible(node, concretePath) &&
+      parents.every((p) => this.isNodeVisible(p, concretePath))
+    );
   }
 
   private runFieldValidators(node: InputField, path: string): FieldError[] {
@@ -537,16 +556,28 @@ export function evaluateCondition(
   condition: Condition,
   data: Record<string, unknown>,
 ): boolean {
+  return evaluateConditionWith(condition, makeDataResolver(data));
+}
+
+/**
+ * Condition evaluation against a custom path resolver — used by the engine to
+ * make conditions inside repeatable rows resolve row-local paths first
+ * (`qty` means THIS row's qty), falling back to the form root.
+ */
+export function evaluateConditionWith(
+  condition: Condition,
+  resolve: (path: string) => unknown,
+): boolean {
   if ('expression' in condition) {
     let matches: boolean;
     try {
-      matches = Boolean(evaluateExpression(condition.expression, data));
+      matches = Boolean(compileExpression(condition.expression)(resolve));
     } catch {
       matches = true; // a broken expression must never hide data silently
     }
     return condition.show ? matches : !matches;
   }
-  const observed = readPath(data, condition.field);
+  const observed = resolve(condition.field);
   let matches: boolean;
   if (
     observed !== null &&

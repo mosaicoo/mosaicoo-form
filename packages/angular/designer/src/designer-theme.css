@@ -110,25 +110,166 @@
 
 .dz-body {
   display: grid;
-  grid-template-columns: 240px 1fr 280px;
   flex: 1;
   min-height: 0;
 }
 
-/* -- palette + tree --------------------------------------------------------- */
+/* -- dockable panels -------------------------------------------------------- */
 
-.dz-palette {
-  border-right: 1px solid var(--mform-border, #d9d5e6);
-  background: var(--mform-surface, #fff);
-  padding: 12px;
+.dz-dock {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   overflow-y: auto;
+  background: var(--mform-surface, #fff);
 }
 
-.dz-palette h4 { margin: 4px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mform-muted, #6b6580); }
+.dz-dock-left { border-right: 1px solid var(--mform-border, #d9d5e6); }
+.dz-dock-right { border-left: 1px solid var(--mform-border, #d9d5e6); }
 
-.dz-group { margin-bottom: 10px; }
-.dz-group-label { font-size: 11px; color: var(--mform-muted, #6b6580); }
-.dz-group-entries { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.dz-panel {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--mform-border, #d9d5e6);
+}
+
+.dz-panel:last-child { border-bottom: none; flex: 1; }
+
+.dz-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mform-muted, #6b6580);
+  background: var(--mform-bg, #f6f5fa);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.dz-panel-actions { display: flex; gap: 2px; opacity: 0; transition: opacity 120ms; }
+.dz-panel:hover .dz-panel-actions, .dz-panel:focus-within .dz-panel-actions { opacity: 1; }
+
+.dz-panel-actions button {
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.dz-panel-actions button:hover { background: var(--mform-surface, #fff); }
+
+.dz-panel-body { padding: 10px; }
+
+/* -- workspace menu --------------------------------------------------------- */
+
+.dz-menu { position: relative; }
+
+.dz-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 260px;
+  padding: 8px;
+  background: var(--mform-surface, #fff);
+  border: 1px solid var(--mform-border, #d9d5e6);
+  border-radius: var(--mform-radius, 10px);
+  box-shadow: 0 10px 30px rgb(31 27 46 / 15%);
+}
+
+.dz-menu-title {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mform-muted, #6b6580);
+  padding: 6px 6px 4px;
+}
+
+.dz-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+
+.dz-seg { display: flex; gap: 2px; }
+
+.dz-seg button {
+  border: 1px solid var(--mform-border, #d9d5e6);
+  background: none;
+  color: var(--mform-muted, #6b6580);
+  border-radius: 6px;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.dz-seg button.is-on {
+  background: var(--mform-primary, #6d4bd0);
+  border-color: transparent;
+  color: var(--mform-primary-contrast, #fff);
+}
+
+.dz-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dz-menu-item:hover { background: var(--mform-bg, #f6f5fa); }
+
+/* -- palette + tree --------------------------------------------------------- */
+
+.dz-group { margin-bottom: 4px; }
+
+.dz-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  padding: 6px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dz-group-toggle:hover { background: var(--mform-bg, #f6f5fa); }
+.dz-caret { font-size: 10px; color: var(--mform-muted, #6b6580); width: 10px; }
+
+.dz-group-count {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--mform-muted, #6b6580);
+  background: var(--mform-bg, #f6f5fa);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.dz-group-entries { display: flex; flex-direction: column; gap: 2px; margin: 2px 0 6px 10px; }
 
 .dz-palette-item {
   display: flex; align-items: center; gap: 8px;
@@ -228,15 +369,9 @@
 
 /* -- inspector ------------------------------------------------------------- */
 
-.dz-props {
-  border-left: 1px solid var(--mform-border, #d9d5e6);
-  background: var(--mform-surface, #fff);
-  overflow-y: auto;
-}
+.dz-props-empty { margin: 4px 0; }
 
-.dz-props-empty { margin: 12px; }
-
-.dz-inspector { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.dz-inspector { display: flex; flex-direction: column; gap: 10px; }
 
 .dz-inspector h3 { margin: 0; font-size: 13px; }
 .dz-inspector h3 code { color: var(--mform-muted, #6b6580); font-weight: 400; }

@@ -9,3 +9,12 @@ export { FormDesignerComponent } from './designer.component.js';
 export { DesignerNodeComponent } from './designer-node.component.js';
 export { InspectorComponent, type InspectorPatch } from './inspector.component.js';
 export { DEFAULT_CATALOG, type CatalogEntry, type CatalogGroup } from './field-catalog.js';
+export {
+  DEFAULT_LAYOUT,
+  PANEL_LABELS,
+  WORKSPACE_PRESETS,
+  type DockSide,
+  type PanelId,
+  type WorkspaceLayout,
+  type WorkspacePreset,
+} from './workspace.js';

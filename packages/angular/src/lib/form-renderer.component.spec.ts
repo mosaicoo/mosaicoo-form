@@ -216,6 +216,64 @@ describe('FormRendererComponent', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
+  it('renders a multi-value select and stores an array', async () => {
+    const multi: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'input', key: 'canais', type: 'select', label: 'Canais', dataType: 'array',
+        multiple: true,
+        options: [
+          { label: 'E-mail', value: 'email' },
+          { label: 'Telefone', value: 'tel' },
+          { label: 'WhatsApp', value: 'zap' },
+        ],
+      }],
+    };
+    const fixture = create(multi);
+    await settle(fixture);
+    const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
+    expect(select.multiple).toBe(true);
+    // no blank placeholder option in multi mode
+    expect(select.options.length).toBe(3);
+
+    select.options[0]!.selected = true;
+    select.options[2]!.selected = true;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle(fixture);
+    expect(fixture.componentInstance.engine()?.getValue('canais')).toEqual(['email', 'zap']);
+  });
+
+  it('renders image thumbnails and removes entries', async () => {
+    const gallery: FormSchema = {
+      version: 1,
+      fields: [{
+        kind: 'input', key: 'fotos', type: 'image', label: 'Fotos', dataType: 'array',
+        files: { accept: 'image/*' },
+      }],
+    };
+    const fixture = TestBed.createComponent(FormRendererComponent);
+    fixture.componentRef.setInput('schema', gallery);
+    fixture.componentRef.setInput('initialData', {
+      fotos: [
+        { name: 'casa.jpg', url: 'https://cdn.test/casa.jpg' },
+        { name: 'planta.pdf' },
+      ],
+    });
+    fixture.detectChanges();
+    await settle(fixture);
+
+    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.getAttribute('accept')).toBe('image/*');
+    const thumbs = fixture.nativeElement.querySelectorAll('img.mform-thumb');
+    expect(thumbs.length).toBe(1); // only the entry with a url previews
+    expect((thumbs[0] as HTMLImageElement).getAttribute('src')).toBe('https://cdn.test/casa.jpg');
+    expect(fixture.nativeElement.querySelectorAll('.mform-file').length).toBe(2);
+
+    (fixture.nativeElement.querySelector('.mform-file-remove') as HTMLButtonElement).click();
+    await settle(fixture);
+    expect((fixture.componentInstance.engine()?.getValue('fotos') as unknown[]).length).toBe(1);
+  });
+
   it('blocks wizard advance until the current step validates', async () => {
     const wizard: FormSchema = {
       version: 1,

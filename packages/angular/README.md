@@ -57,6 +57,23 @@ undo/redo (Ctrl+Z/Y), duplicate/delete/move, live schema diagnostics,
 import/export and a Preview mode with test data. The host owns persistence:
 `schemaChanged` hands you the versioned schema document.
 
+**Custom types in the palette** — register the component in the runtime and
+contribute a palette entry; the Inspector edits its settings through the
+`props` JSON editor, so a board, a map or a chart becomes a first-class field:
+
+```html
+<mform-designer [extraCatalog]="[{
+  label: 'My components',
+  entries: [{ type: 'board', label: 'Board', icon: '▤', create: (schema) => ({
+    kind: 'input', key: generateKey(schema, 'board'), type: 'board',
+    dataType: 'object', props: { columns: ['To do', 'Doing', 'Done'] },
+  }) }],
+}]" />
+```
+
+**Workspace** — panels (Fields, Structure, Properties) dock left or right or
+hide, with presets and per-user persistence, like a professional IDE.
+
 ## Material Design 3 adapter
 
 Optional entry point (requires `@angular/material`, an optional peer):

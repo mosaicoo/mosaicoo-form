@@ -5,6 +5,7 @@ import {
   computed,
   input,
   output,
+  signal,
 } from '@angular/core';
 import type {
   Condition,
@@ -165,8 +166,60 @@ export interface InspectorPatch {
               (change)="patchMask($event)"
             />
           </label>
+          <label class="dz-check">
+            <input type="checkbox" [checked]="field().multiple === true" (change)="patchMultiple($event)" />
+            <span>Multiple values</span>
+          </label>
+        </details>
+
+        <details class="dz-section">
+          <summary>Options source</summary>
+          <label class="dz-prop">
+            <span>Source</span>
+            <select [value]="sourceKind()" (change)="patchSourceKind($event)">
+              <option value="">Static list</option>
+              <option value="provider" [selected]="sourceKind() === 'provider'">Host provider</option>
+              <option value="remote" [selected]="sourceKind() === 'remote'">Remote URL</option>
+            </select>
+          </label>
+          @if (sourceKind() === 'provider') {
+            <label class="dz-prop">
+              <span>Provider name</span>
+              <input type="text" [value]="providerName()" (change)="patchProviderName($event)" />
+            </label>
+          }
+          @if (sourceKind() === 'remote') {
+            <label class="dz-prop">
+              <span>URL</span>
+              <input type="text" [value]="remoteUrl()" (change)="patchRemoteUrl($event)" />
+            </label>
+          }
+          @if (sourceKind()) {
+            <label class="dz-prop">
+              <span>Refresh on (field path or "data")</span>
+              <input type="text" [value]="refreshOn()" (change)="patchRefreshOn($event)" />
+            </label>
+          }
         </details>
       }
+
+      <!-- Type-specific configuration for CUSTOM components: the host reads
+           these from field.props (e.g. a board's columns, a chart's series). -->
+      <details class="dz-section" [open]="hasProps()">
+        <summary>Type settings (props)</summary>
+        <label class="dz-prop">
+          <span>JSON passed to the field component</span>
+          <textarea
+            rows="5"
+            spellcheck="false"
+            [value]="propsText()"
+            (change)="patchProps($event)"
+          ></textarea>
+        </label>
+        @if (propsError()) {
+          <p class="dz-import-error" role="alert">{{ propsError() }}</p>
+        }
+      </details>
     </div>
   `,
 })
@@ -377,6 +430,107 @@ export class InspectorComponent {
   patchMask(event: Event): void {
     const mask = this.inputValue(event).trim();
     this.emitPatch({ format: mask === '' ? undefined : { mask } } as Partial<FieldNode>);
+  }
+
+  patchMultiple(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.emitPatch({
+      multiple: checked ? true : undefined,
+      dataType: checked ? 'array' : 'string',
+    } as Partial<FieldNode>);
+  }
+
+  // -- options source -------------------------------------------------------
+
+  sourceKind(): '' | 'provider' | 'remote' {
+    return this.field().optionsSource?.type ?? '';
+  }
+
+  providerName(): string {
+    const source = this.field().optionsSource;
+    return source?.type === 'provider' ? source.name : '';
+  }
+
+  remoteUrl(): string {
+    const source = this.field().optionsSource;
+    return source?.type === 'remote' ? source.url : '';
+  }
+
+  refreshOn(): string {
+    return this.field().optionsSource?.refreshOn ?? '';
+  }
+
+  patchSourceKind(event: Event): void {
+    const kind = this.inputValue(event);
+    if (kind === 'provider') {
+      this.emitPatch({
+        optionsSource: { type: 'provider', name: this.providerName() || this.field().key },
+      } as Partial<FieldNode>);
+    } else if (kind === 'remote') {
+      this.emitPatch({
+        optionsSource: { type: 'remote', url: this.remoteUrl() },
+      } as Partial<FieldNode>);
+    } else {
+      this.emitPatch({ optionsSource: undefined } as Partial<FieldNode>);
+    }
+  }
+
+  patchProviderName(event: Event): void {
+    const name = this.inputValue(event).trim();
+    if (name === '') return;
+    this.emitPatch({
+      optionsSource: { ...this.field().optionsSource, type: 'provider', name },
+    } as Partial<FieldNode>);
+  }
+
+  patchRemoteUrl(event: Event): void {
+    const url = this.inputValue(event).trim();
+    this.emitPatch({
+      optionsSource: { ...this.field().optionsSource, type: 'remote', url },
+    } as Partial<FieldNode>);
+  }
+
+  patchRefreshOn(event: Event): void {
+    const source = this.field().optionsSource;
+    if (!source) return;
+    const refreshOn = this.inputValue(event).trim();
+    const next = { ...source };
+    if (refreshOn === '') delete next.refreshOn;
+    else next.refreshOn = refreshOn;
+    this.emitPatch({ optionsSource: next } as Partial<FieldNode>);
+  }
+
+  // -- props (type-specific settings for custom components) -----------------
+
+  readonly propsError = signal('');
+
+  hasProps(): boolean {
+    return Object.keys(this.node().props ?? {}).length > 0;
+  }
+
+  propsText(): string {
+    const props = this.node().props;
+    return props && Object.keys(props).length > 0 ? JSON.stringify(props, null, 2) : '';
+  }
+
+  patchProps(event: Event): void {
+    const raw = this.inputValue(event).trim();
+    if (raw === '') {
+      this.propsError.set('');
+      this.emitPatch({ props: undefined });
+      return;
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        this.propsError.set('Props must be a JSON object.');
+        return;
+      }
+      this.propsError.set('');
+      this.emitPatch({ props: parsed as Record<string, unknown> });
+    } catch (error) {
+      this.propsError.set('Invalid JSON: ' + String(error instanceof Error ? error.message : error));
+    }
   }
 }
 

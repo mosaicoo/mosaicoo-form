@@ -1,6 +1,6 @@
 {
   "name": "@mosaicoo/form-core",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Headless form engine: schema model, state, validation, conditional logic and pluggable importers",
   "license": "MIT",
   "author": "Mosaicoo",

@@ -170,6 +170,23 @@ export interface InputField extends BaseField {
   calculate?: string;
   /** Input mask / formatting. */
   format?: FormatSpec;
+  /** Constraints for file/image fields. */
+  files?: FileConstraints;
+}
+
+/**
+ * Client-side constraints for file-bearing fields. They guide the picker and
+ * give immediate feedback — the authoritative check is always the back end.
+ * Use `maxLength`/`minLength` validators to make the file COUNT a real
+ * validation rule (length rules apply to arrays too).
+ */
+export interface FileConstraints {
+  /** Native `accept` list, e.g. `image/*` or `.pdf,.docx`. */
+  accept?: string;
+  /** Maximum size per file, in bytes. */
+  maxSize?: number;
+  /** Render thumbnails when the stored reference points at an image. */
+  preview?: boolean;
 }
 
 /**
