@@ -1,7 +1,12 @@
 import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { FormRendererComponent } from '@mosaicoo/form-angular';
-import type { FieldOption, OptionsProviderRegistry, SubmitResult } from '@mosaicoo/form-core';
+import type {
+  FieldOption,
+  MessageResolver,
+  OptionsProviderRegistry,
+  SubmitResult,
+} from '@mosaicoo/form-core';
 
 interface PlaygroundConfig {
   apiUrl: string;
@@ -67,6 +72,52 @@ const EXAMPLE_FORM = {
   ],
 };
 
+/** Exemplo em modo wizard: 3 passos com validação por passo. */
+const EXAMPLE_WIZARD = {
+  display: 'wizard',
+  components: [
+    {
+      type: 'panel',
+      key: 'identificacao',
+      title: 'Identificação',
+      components: [
+        { type: 'textfield', key: 'nome', label: 'Nome completo', input: true, validate: { required: true, minLength: 3 } },
+        { type: 'email', key: 'email', label: 'E-mail', input: true, validate: { required: true } },
+      ],
+    },
+    {
+      type: 'panel',
+      key: 'endereco',
+      title: 'Endereço',
+      components: [
+        { type: 'textfield', key: 'cidade', label: 'Cidade', input: true, validate: { required: true } },
+        { type: 'textfield', key: 'uf', label: 'UF', input: true, validate: { required: true, maxLength: 2 } },
+      ],
+    },
+    {
+      type: 'panel',
+      key: 'confirmacao',
+      title: 'Confirmação',
+      components: [
+        { type: 'textarea', key: 'observacoes', label: 'Observações', input: true },
+        { type: 'checkbox', key: 'confirmo', label: 'Confirmo os dados', input: true, validate: { required: true } },
+      ],
+    },
+  ],
+};
+
+/** Mensagens de validação em PT-BR — demonstração do MessageResolver do host. */
+const MENSAGENS_PT_BR: Record<string, string> = {
+  required: '{{label}} é obrigatório',
+  minLength: '{{label}} deve ter pelo menos {{value}} caracteres',
+  maxLength: '{{label}} deve ter no máximo {{value}} caracteres',
+  pattern: '{{label}} não está no formato esperado',
+  min: '{{label}} deve ser {{value}} ou maior',
+  max: '{{label}} deve ser {{value}} ou menor',
+  email: '{{label}} deve ser um e-mail válido',
+  custom: '{{label}} é inválido',
+};
+
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -108,6 +159,7 @@ const EXAMPLE_FORM = {
         }
 
         <button type="button" class="example" (click)="selectExample()">Form de exemplo</button>
+        <button type="button" class="example" (click)="selectWizardExample()">Exemplo wizard</button>
         <label class="theme-toggle">
           <input type="checkbox" [checked]="hostTheme()" (change)="hostTheme.set(!hostTheme())" />
           Tema do host (ponte de DS)
@@ -121,6 +173,8 @@ const EXAMPLE_FORM = {
             <mform-renderer
               [source]="source()"
               [optionsProviders]="optionsProviders"
+              [messages]="mensagensPtBr"
+              [labels]="{ previous: 'Anterior', next: 'Próximo', submit: 'Enviar', summary: '{{count}} campo(s) precisam de atenção:' }"
               (submitted)="onSubmitted($event)"
               (valueChanged)="lastData.set($event)"
             />
@@ -226,6 +280,23 @@ export class AppComponent implements OnInit {
     this.lastData.set({});
     this.source.set(EXAMPLE_FORM);
   }
+
+  selectWizardExample(): void {
+    this.selected.set(null);
+    this.lastResult.set(null);
+    this.lastData.set({});
+    this.source.set(EXAMPLE_WIZARD);
+  }
+
+  /** Localização das mensagens de validação (contrato MessageResolver). */
+  readonly mensagensPtBr: MessageResolver = (rule, field, spec) => {
+    const explicit = spec && 'message' in spec ? spec.message : undefined;
+    const template = explicit ?? MENSAGENS_PT_BR[rule.split(':')[0] ?? ''] ?? '{{label}} é inválido';
+    const value = spec && 'value' in spec ? String((spec as { value: unknown }).value) : '';
+    return template
+      .replace(/\{\{\s*label\s*\}\}/g, field.label ?? field.key)
+      .replace(/\{\{\s*value\s*\}\}/g, value);
+  };
 
   onSubmitted(result: SubmitResult): void {
     this.lastResult.set(result);

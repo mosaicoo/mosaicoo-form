@@ -302,7 +302,11 @@ describe('LegacyImporter', () => {
       ],
     });
     const select = schema.fields[0] as InputField;
-    expect(select.optionsSource).toEqual({ type: 'provider', name: 'featureGroup' });
+    expect(select.optionsSource).toEqual({
+      type: 'provider',
+      name: 'featureGroup',
+      refreshOn: 'data',
+    });
     expect(select.props?.['optionsScript']).toContain('fetchSomething');
     expect(warnings).toContainEqual(
       expect.objectContaining({ code: 'dynamic-options', source: 'featureGroup' }),

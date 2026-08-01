@@ -9,13 +9,16 @@ import {
   signal,
 } from '@angular/core';
 import {
+  collectInputs,
   createFormEngine,
   createLegacyImporter,
   importForm,
+  type ContainerField,
   type FieldError,
   type FormEngine,
   type FormSchema,
   type ImportWarning,
+  type MessageResolver,
   type OptionsProviderRegistry,
   type SubmitResult,
 } from '@mosaicoo/form-core';
@@ -24,7 +27,8 @@ import { FormNodeComponent } from './form-node.component.js';
 /**
  * `<mform-renderer>` — renders a form at runtime from a `FormSchema` (or any
  * definition a registered importer understands) and manages its lifecycle:
- * values, validation, conditional visibility and submission.
+ * values, validation, conditional visibility and submission. Wizard schemas
+ * (`settings.display: 'wizard'`) render as steps with per-step validation.
  *
  * Theming: every visual primitive reads a `--mform-*` CSS custom property
  * with a self-contained fallback, so the component looks finished on its own
@@ -41,7 +45,7 @@ import { FormNodeComponent } from './form-node.component.js';
       <form class="mform-root" novalidate (submit)="onSubmit($event)">
         @if (errorSummary().length > 0) {
           <div class="mform-summary" role="alert" tabindex="-1">
-            <strong>{{ errorSummary().length }} field(s) need attention:</strong>
+            <strong>{{ summaryTitle() }}</strong>
             <ul>
               @for (error of errorSummary(); track error.path + error.rule) {
                 <li>{{ error.message }}</li>
@@ -49,8 +53,47 @@ import { FormNodeComponent } from './form-node.component.js';
             </ul>
           </div>
         }
-        @for (node of engine.schema.fields; track node.key) {
-          <mform-node [node]="node" [engine]="engine" [tick]="tick()" [providers]="optionsProviders()" />
+        @if (isWizard()) {
+          <ol class="mform-steps">
+            @for (step of steps(); track step.key; let i = $index) {
+              <li
+                class="mform-step"
+                [class.is-active]="currentStep() === i"
+                [class.is-done]="i < currentStep()"
+                [attr.aria-current]="currentStep() === i ? 'step' : null"
+              >
+                <span class="mform-step-index">{{ i + 1 }}</span>
+                <span class="mform-step-label">{{ step.label || 'Step ' + (i + 1) }}</span>
+              </li>
+            }
+          </ol>
+          @if (steps()[currentStep()]; as step) {
+            <mform-node
+              [node]="step"
+              [engine]="engine"
+              [tick]="tick()"
+              [providers]="optionsProviders()"
+              [bare]="true"
+            />
+          }
+          <div class="mform-wizard-nav">
+            @if (currentStep() > 0) {
+              <button type="button" class="mform-btn mform-btn-secondary" (click)="previousStep()">
+                {{ labels().previous }}
+              </button>
+            }
+            @if (currentStep() < steps().length - 1) {
+              <button type="button" class="mform-btn" (click)="nextStep()">
+                {{ labels().next }}
+              </button>
+            } @else {
+              <button type="submit" class="mform-btn">{{ labels().submit }}</button>
+            }
+          </div>
+        } @else {
+          @for (node of engine.schema.fields; track node.key) {
+            <mform-node [node]="node" [engine]="engine" [tick]="tick()" [providers]="optionsProviders()" />
+          }
         }
       </form>
     }
@@ -65,6 +108,30 @@ export class FormRendererComponent {
   readonly initialData = input<Record<string, unknown> | null>(null);
   /** Named providers resolving `optionsSource: provider` fields. */
   readonly optionsProviders = input<OptionsProviderRegistry>({});
+  /** Host-supplied message resolver (localization of validation messages). */
+  readonly messages = input<MessageResolver | null>(null);
+  /** Fixed renderer texts (override to localize). `{{count}}` in `summary`. */
+  readonly labels = input(
+    {
+      previous: 'Previous',
+      next: 'Next',
+      submit: 'Submit',
+      summary: '{{count}} field(s) need attention:',
+    },
+    {
+      transform: (value: Partial<{ previous: string; next: string; submit: string; summary: string }>) => ({
+        previous: 'Previous',
+        next: 'Next',
+        submit: 'Submit',
+        summary: '{{count}} field(s) need attention:',
+        ...value,
+      }),
+    },
+  );
+
+  summaryTitle(): string {
+    return this.labels().summary.replace(/\{\{\s*count\s*\}\}/g, String(this.errorSummary().length));
+  }
 
   /** Fired on submit; `ok` is false when validation failed. */
   readonly submitted = output<SubmitResult>();
@@ -73,6 +140,8 @@ export class FormRendererComponent {
 
   /** Bumped on every engine event; nodes read it to refresh. */
   readonly tick = signal(0);
+  /** Active wizard step index. */
+  readonly currentStep = signal(0);
 
   private readonly resolved = computed<{
     schema: FormSchema | null;
@@ -101,9 +170,23 @@ export class FormRendererComponent {
   readonly engine = computed<FormEngine | null>(() => {
     const schema = this.resolved().schema;
     return schema
-      ? createFormEngine(schema, { initialData: this.initialData() ?? undefined })
+      ? createFormEngine(schema, {
+          initialData: this.initialData() ?? undefined,
+          messages: this.messages() ?? undefined,
+        })
       : null;
   });
+
+  readonly isWizard = computed(
+    () => this.resolved().schema?.settings?.display === 'wizard' && this.steps().length > 0,
+  );
+
+  /** Wizard pages: the top-level containers of the schema. */
+  readonly steps = computed<ContainerField[]>(() =>
+    (this.resolved().schema?.fields ?? []).filter(
+      (node): node is ContainerField => node.kind === 'container',
+    ),
+  );
 
   readonly errorSummary = signal<FieldError[]>([]);
 
@@ -112,6 +195,7 @@ export class FormRendererComponent {
       const engine = this.engine();
       this.errorSummary.set([]);
       this.tick.set(0);
+      this.currentStep.set(0);
       if (!engine) return;
       const unsubscribe = engine.subscribe((event) => {
         this.tick.update((v) => v + 1);
@@ -129,6 +213,29 @@ export class FormRendererComponent {
     });
   }
 
+  // -- wizard navigation ----------------------------------------------------
+
+  previousStep(): void {
+    this.errorSummary.set([]);
+    this.currentStep.update((step) => Math.max(0, step - 1));
+  }
+
+  nextStep(): void {
+    const engine = this.engine();
+    const step = this.steps()[this.currentStep()];
+    if (!engine || !step) return;
+    const errors = engine.validateContainer(step.key);
+    if (errors.length > 0) {
+      this.errorSummary.set(errors);
+      this.focusFirstError(errors);
+      return;
+    }
+    this.errorSummary.set([]);
+    this.currentStep.update((index) => Math.min(this.steps().length - 1, index + 1));
+  }
+
+  // -- submission -----------------------------------------------------------
+
   onSubmit(event: Event): void {
     event.preventDefault();
     const engine = this.engine();
@@ -136,9 +243,26 @@ export class FormRendererComponent {
     const result = engine.submit();
     this.errorSummary.set(result.errors);
     if (!result.ok) {
+      if (this.isWizard()) {
+        const stepIndex = this.stepIndexForPath(result.errors[0]?.path ?? '');
+        if (stepIndex >= 0) this.currentStep.set(stepIndex);
+      }
       this.focusFirstError(result.errors);
     }
     this.submitted.emit(result);
+  }
+
+  /** Finds the wizard step that owns a (possibly row-indexed) data path. */
+  private stepIndexForPath(path: string): number {
+    const pattern = path
+      .split('.')
+      .map((part) => (/^\d+$/.test(part) ? '*' : part))
+      .join('.');
+    return this.steps().findIndex((step) =>
+      collectInputs({ version: 1, fields: step.children }).some(
+        (entry) => entry.path === pattern,
+      ),
+    );
   }
 
   private focusFirstError(errors: FieldError[]): void {

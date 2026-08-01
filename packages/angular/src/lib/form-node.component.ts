@@ -302,6 +302,8 @@ export class FormNodeComponent {
 
   /** Options resolved from a dynamic source (provider or remote URL). */
   private readonly resolvedOptions = signal<FieldOption[] | null>(null);
+  /** Snapshot of the observed refresh source at the last resolution. */
+  private lastRefreshKey: string | null = null;
 
   constructor() {
     effect(() => {
@@ -312,8 +314,18 @@ export class FormNodeComponent {
         return;
       }
       const source = node.optionsSource;
+      // With refreshOn, engine events re-run this effect; the refresh key
+      // then decides whether the observed data actually changed.
+      if (source.refreshOn) this.tick();
       const engine = untracked(() => this.engine());
       const path = untracked(() => this.path());
+      const refreshKey = !source.refreshOn
+        ? 'static'
+        : source.refreshOn === 'data'
+          ? JSON.stringify(engine.getData())
+          : JSON.stringify(engine.getValue(source.refreshOn) ?? null);
+      if (refreshKey === this.lastRefreshKey) return;
+      this.lastRefreshKey = refreshKey;
       if (source.type === 'provider') {
         const provider = registry[source.name];
         if (!provider) return; // no provider: static options/fallback stand

@@ -50,3 +50,4 @@ export {
   type ImportWarning,
 } from './interop/importer.js';
 export { createLegacyImporter, LegacyImporter } from './interop/legacy/legacy-importer.js';
+export { exportLegacyForm, exportLegacyFormJson } from './interop/legacy/legacy-exporter.js';

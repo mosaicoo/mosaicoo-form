@@ -202,6 +202,59 @@ describe('FormEngine', () => {
     expect(engine.getValue('items')).toEqual([{ sku: 'A-1' }, { sku: 'B-2' }]);
   });
 
+  it('validateContainer validates only the fields inside one container', () => {
+    const wizardSchema: FormSchema = {
+      version: 1,
+      settings: { display: 'wizard' },
+      fields: [
+        {
+          kind: 'container',
+          key: 'step1',
+          type: 'panel',
+          dataScope: 'inherit',
+          label: 'Passo 1',
+          children: [
+            {
+              kind: 'input',
+              key: 'a',
+              type: 'text',
+              label: 'A',
+              dataType: 'string',
+              validators: [{ type: 'required' }],
+            },
+          ],
+        },
+        {
+          kind: 'container',
+          key: 'step2',
+          type: 'panel',
+          dataScope: 'inherit',
+          label: 'Passo 2',
+          children: [
+            {
+              kind: 'input',
+              key: 'b',
+              type: 'text',
+              label: 'B',
+              dataType: 'string',
+              validators: [{ type: 'required' }],
+            },
+          ],
+        },
+      ],
+    };
+    const engine = createFormEngine(wizardSchema);
+
+    // step 1 invalid; step 2 untouched (no error registered for b)
+    const step1Errors = engine.validateContainer('step1');
+    expect(step1Errors.map((e) => e.path)).toEqual(['a']);
+    expect(engine.getFieldErrors('b')).toEqual([]);
+
+    engine.setValue('a', 'ok');
+    expect(engine.validateContainer('step1')).toEqual([]);
+    expect(engine.validateContainer('step2').map((e) => e.path)).toEqual(['b']);
+  });
+
   it('resolves default messages with label placeholders', () => {
     const engine = createFormEngine(schema);
     const errors = engine.validate();

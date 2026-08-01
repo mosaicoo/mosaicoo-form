@@ -193,6 +193,34 @@ export class FormEngine {
   }
 
   /**
+   * Validates only the visible inputs inside one container (by key), patching
+   * the error list in place. Used for per-step validation in wizard forms.
+   */
+  validateContainer(containerKey: string): FieldError[] {
+    const inside: Array<{ node: InputField; path: string; parents: FieldNode[] }> = [];
+    for (const entry of collectInputs(this.schema)) {
+      if (entry.parents.some((p) => p.kind === 'container' && p.key === containerKey)) {
+        inside.push(entry);
+      }
+    }
+    const stepErrors: FieldError[] = [];
+    const stepPaths = new Set<string>();
+    for (const { node, path, parents } of inside) {
+      for (const concrete of this.expandPattern(path)) stepPaths.add(concrete);
+      if (!this.isInputVisible(node, parents)) continue;
+      for (const concrete of this.expandPattern(path)) {
+        stepErrors.push(...this.runFieldValidators(node, concrete));
+      }
+    }
+    this.errors = [
+      ...this.errors.filter((e) => !stepPaths.has(e.path)),
+      ...stepErrors,
+    ];
+    this.emit({ type: 'validation', errors: this.getErrors() });
+    return stepErrors;
+  }
+
+  /**
    * Validates and, when valid, returns the data ready for submission.
    * Values of hidden fields are stripped when `settings.clearOnHide`.
    */

@@ -55,6 +55,7 @@ interface LegacyComponent {
   calculateValue?: string;
   dataSrc?: string;
   valueProperty?: string;
+  refreshOn?: string;
   data?: {
     values?: Array<{ label?: string; value?: unknown }>;
     url?: string;
@@ -446,17 +447,19 @@ export class LegacyImporter implements FormImporter {
       }));
       return;
     }
+    const refreshOn = component.refreshOn ? { refreshOn: component.refreshOn } : {};
     if (dataSrc === 'url' && component.data?.url) {
       input.optionsSource = {
         type: 'remote',
         url: component.data.url,
         ...(component.valueProperty ? { valueKey: component.valueProperty } : {}),
+        ...refreshOn,
       };
       return;
     }
     // 'custom', 'resource' and anything else script/backend-specific become a
     // host-provider contract keyed by the field key.
-    input.optionsSource = { type: 'provider', name: input.key };
+    input.optionsSource = { type: 'provider', name: input.key, ...refreshOn };
     if (component.data?.custom) {
       input.props = { ...(input.props ?? {}), optionsScript: component.data.custom };
     }

@@ -31,8 +31,21 @@ export interface FieldOption {
  * caching, tenant-aware catalogs). The engine never evaluates stored code.
  */
 export type OptionsSource =
-  | { type: 'remote'; url: string; labelKey?: string; valueKey?: string }
-  | { type: 'provider'; name: string; args?: Record<string, unknown> };
+  | {
+      type: 'remote';
+      url: string;
+      labelKey?: string;
+      valueKey?: string;
+      /** Re-resolve when this data path changes (`data` = any change). */
+      refreshOn?: string;
+    }
+  | {
+      type: 'provider';
+      name: string;
+      args?: Record<string, unknown>;
+      /** Re-resolve when this data path changes (`data` = any change). */
+      refreshOn?: string;
+    };
 
 /** Request handed to a host-registered options provider. */
 export interface OptionsRequest {
