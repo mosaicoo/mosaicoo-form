@@ -150,6 +150,46 @@ describe('exportLegacyForm', () => {
     expect(legacy.components[3]).toMatchObject({ type: 'button', action: 'submit' });
   });
 
+  it('round-trips listing attributes (showInTable, card fields) untouched', () => {
+    const legacy = {
+      display: 'form',
+      components: [
+        {
+          type: 'textfield',
+          key: 'nome',
+          label: 'Nome',
+          input: true,
+          attributes: { showInTable: 'true', showInCardTitle: 'true' },
+        },
+        {
+          type: 'number',
+          key: 'idade',
+          label: 'Idade',
+          input: true,
+          attributes: { showInTable: 'true', showInCardSubtitle: 'true' },
+        },
+      ],
+    };
+    const first = importer.import(legacy).schema;
+    expect((first.fields[0] as InputField).props?.['attributes']).toEqual({
+      showInTable: 'true',
+      showInCardTitle: 'true',
+    });
+
+    const exported = exportLegacyForm(first) as { components: Array<Record<string, unknown>> };
+    expect(exported.components[0]!['attributes']).toEqual({
+      showInTable: 'true',
+      showInCardTitle: 'true',
+    });
+    expect(exported.components[1]!['attributes']).toEqual({
+      showInTable: 'true',
+      showInCardSubtitle: 'true',
+    });
+
+    const second = importer.import(exported).schema;
+    expect(second).toEqual(first);
+  });
+
   it('serializes to JSON ready to persist', () => {
     const { schema } = importer.import(FIXTURE);
     const parsed = JSON.parse(exportLegacyFormJson(schema));

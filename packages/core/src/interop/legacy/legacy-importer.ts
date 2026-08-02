@@ -50,6 +50,8 @@ interface LegacyComponent {
   };
   errorLabel?: string;
   properties?: Record<string, unknown>;
+  /** Presentation hints used by host listings (showInTable, card fields…). */
+  attributes?: Record<string, unknown>;
   conditional?: { show?: boolean | string | null; when?: string | null; eq?: unknown };
   customConditional?: string;
   customDefaultValue?: string;
@@ -377,6 +379,16 @@ export class LegacyImporter implements FormImporter {
     if (component.prefix) props['prefix'] = component.prefix;
     if (component.suffix) props['suffix'] = component.suffix;
     if (typeof component.rows === 'number') props['rows'] = component.rows;
+    // Presentation hints consumed by host listings (table columns, card
+    // title/subtitle) — preserved verbatim so migrated screens keep their
+    // list configuration.
+    if (
+      component.attributes &&
+      typeof component.attributes === 'object' &&
+      Object.keys(component.attributes).length > 0
+    ) {
+      props['attributes'] = component.attributes;
+    }
     if (Object.keys(props).length > 0) node.props = props;
     return node;
   }

@@ -74,6 +74,7 @@ function common(node: FieldNode): LegacyObject {
     if (node.format?.mask) properties['mformMask'] = node.format.mask;
     if (node.format?.keepMask) properties['mformKeepMask'] = true;
   }
+  const attributes = node.props?.['attributes'];
   return {
     key: node.key,
     ...(node.label ? { label: node.label } : {}),
@@ -82,6 +83,7 @@ function common(node: FieldNode): LegacyObject {
     ...(node.hidden ? { hidden: true } : {}),
     ...(node.disabled ? { disabled: true } : {}),
     ...(condition ? { conditional: condition } : {}),
+    ...(attributes && typeof attributes === 'object' ? { attributes } : {}),
     ...(Object.keys(properties).length > 0 ? { properties } : {}),
   };
 }
