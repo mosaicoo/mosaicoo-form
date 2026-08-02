@@ -51,7 +51,7 @@
 
 .dz-sep { width: 1px; height: 18px; background: var(--mform-border, #d9d5e6); }
 
-.dz-diag-badge { color: #b45309; font-weight: 600; }
+.dz-diag-badge { color: var(--mform-warning, #b45309); font-weight: 600; }
 
 /* -- diagnostics ----------------------------------------------------------- */
 
@@ -59,13 +59,13 @@
   max-height: 140px;
   overflow-y: auto;
   padding: 8px 14px;
-  background: #fdf5ef;
+  background: var(--mform-warning-bg, #fdf5ef);
   border-bottom: 1px solid var(--mform-border, #d9d5e6);
   font-size: 12px;
 }
 
-.dz-diag { padding: 2px 0; color: #9a3412; }
-.dz-diag.is-warning { color: #92400e; }
+.dz-diag { padding: 2px 0; color: var(--mform-warning, #9a3412); }
+.dz-diag.is-warning { color: var(--mform-warning, #92400e); }
 .dz-diag code { font-weight: 600; margin-right: 6px; }
 .dz-diag em { color: var(--mform-muted, #6b6580); margin-left: 6px; }
 
@@ -440,7 +440,8 @@
   padding: 7px 9px;
   border: 1px solid var(--mform-border, #d9d5e6);
   border-radius: 8px;
-  background: #fff;
+  background: var(--mform-control-bg, #fff);
+  color: inherit;
   width: 100%;
   box-sizing: border-box;
 }
