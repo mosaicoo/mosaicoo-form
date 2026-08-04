@@ -76,8 +76,13 @@ abstract class MaterialFieldBase {
   selector: 'mform-mat-text',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MatFormFieldModule, MatInputModule],
+  // display/width via host binding + inline style, NOT a component
+  // stylesheet: a 4th inline stylesheet in this entry trips a worker-pool
+  // finalization bug in the unit-test builder (the vitest process never
+  // exits after a green run — reproduced deterministically at 4, fine at 3).
+  host: { style: 'display: block' },
   template: `
-    <mat-form-field appearance="outline" class="mform-mat-field">
+    <mat-form-field appearance="outline" class="mform-mat-field" style="display: block; width: 100%">
       <mat-label>{{ label() }}</mat-label>
       @if (isTextarea()) {
         <textarea
@@ -117,13 +122,6 @@ abstract class MaterialFieldBase {
         <mat-error>{{ error }}</mat-error>
       }
     </mat-form-field>
-  `,
-  // Custom elements are inline by default and MDC form fields have an
-  // intrinsic width — without this the fields collapse instead of filling
-  // the column like the host's own forms do.
-  styles: `
-    :host { display: block; }
-    .mform-mat-field { display: block; width: 100%; }
   `,
 })
 export class MatTextFieldComponent extends MaterialFieldBase {
@@ -185,8 +183,10 @@ export class MatTextFieldComponent extends MaterialFieldBase {
   selector: 'mform-mat-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MatFormFieldModule, MatSelectModule, MatOption],
+  // See MatTextFieldComponent: no component stylesheet on purpose.
+  host: { style: 'display: block' },
   template: `
-    <mat-form-field appearance="outline" class="mform-mat-field">
+    <mat-form-field appearance="outline" class="mform-mat-field" style="display: block; width: 100%">
       <mat-label>{{ label() }}</mat-label>
       <mat-select
         [ngModel]="value()"
@@ -209,10 +209,6 @@ export class MatTextFieldComponent extends MaterialFieldBase {
       }
     </mat-form-field>
   `,
-  styles: `
-    :host { display: block; }
-    .mform-mat-field { display: block; width: 100%; }
-  `,
 })
 export class MatSelectFieldComponent extends MaterialFieldBase {
   readonly options = computed<FieldOption[]>(() => this.field().options ?? []);
@@ -222,6 +218,7 @@ export class MatSelectFieldComponent extends MaterialFieldBase {
   selector: 'mform-mat-checkbox',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MatCheckboxModule],
+  host: { style: 'display: block' },
   template: `
     <div class="mform-mat-checkbox">
       <mat-checkbox
@@ -239,7 +236,6 @@ export class MatSelectFieldComponent extends MaterialFieldBase {
     </div>
   `,
   styles: `
-    :host { display: block; }
     .mform-mat-error { color: var(--mat-sys-error, #ba1a1a); font-size: 12px; padding-left: 12px; }
   `,
 })
@@ -249,6 +245,7 @@ export class MatCheckboxFieldComponent extends MaterialFieldBase {}
   selector: 'mform-mat-radio',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MatRadioModule],
+  host: { style: 'display: block' },
   template: `
     <div class="mform-mat-radio">
       <span class="mform-mat-radio-label">{{ label() }}</span>
@@ -267,7 +264,6 @@ export class MatCheckboxFieldComponent extends MaterialFieldBase {}
     </div>
   `,
   styles: `
-    :host { display: block; }
     .mform-mat-radio { display: flex; flex-direction: column; gap: 4px; }
     .mform-mat-radio-label { font-size: 13px; font-weight: 500; }
     .mform-mat-radio mat-radio-group { display: flex; flex-direction: column; }
