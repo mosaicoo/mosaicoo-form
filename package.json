@@ -11,7 +11,7 @@
     "build": "npm run build:core && npm run build:angular",
     "test": "npm run test:core && npm run test:angular",
     "test:core": "npm run test -w @mosaicoo/form-core",
-    "test:angular": "ng test form-angular",
+    "test:angular": "ng test form-angular --watch=false",
     "build:core": "npm run build -w @mosaicoo/form-core",
     "build:angular": "ng build form-angular",
     "playground": "ng serve playground --port 4400",
