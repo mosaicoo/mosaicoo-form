@@ -118,6 +118,13 @@ abstract class MaterialFieldBase {
       }
     </mat-form-field>
   `,
+  // Custom elements are inline by default and MDC form fields have an
+  // intrinsic width — without this the fields collapse instead of filling
+  // the column like the host's own forms do.
+  styles: `
+    :host { display: block; }
+    .mform-mat-field { display: block; width: 100%; }
+  `,
 })
 export class MatTextFieldComponent extends MaterialFieldBase {
   isTextarea(): boolean {
@@ -202,6 +209,10 @@ export class MatTextFieldComponent extends MaterialFieldBase {
       }
     </mat-form-field>
   `,
+  styles: `
+    :host { display: block; }
+    .mform-mat-field { display: block; width: 100%; }
+  `,
 })
 export class MatSelectFieldComponent extends MaterialFieldBase {
   readonly options = computed<FieldOption[]>(() => this.field().options ?? []);
@@ -228,6 +239,7 @@ export class MatSelectFieldComponent extends MaterialFieldBase {
     </div>
   `,
   styles: `
+    :host { display: block; }
     .mform-mat-error { color: var(--mat-sys-error, #ba1a1a); font-size: 12px; padding-left: 12px; }
   `,
 })
@@ -255,6 +267,7 @@ export class MatCheckboxFieldComponent extends MaterialFieldBase {}
     </div>
   `,
   styles: `
+    :host { display: block; }
     .mform-mat-radio { display: flex; flex-direction: column; gap: 4px; }
     .mform-mat-radio-label { font-size: 13px; font-weight: 500; }
     .mform-mat-radio mat-radio-group { display: flex; flex-direction: column; }
