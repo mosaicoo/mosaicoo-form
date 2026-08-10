@@ -37,7 +37,13 @@ export class MyPage {}
 - **Own look, host's brand** — every style reads a `--mform-*` CSS custom
   property with a built-in fallback. Define the tokens on any ancestor and
   the form adopts your design system; override `[labels]` and `[messages]`
-  to localize.
+  to localize. Layout reacts to the FORM's width (CSS container queries), so
+  the same schema fits a page or a narrow drawer.
+- **Live values** — calculated fields, masked inputs and locale-aware
+  currency come from the engine, including inside repeatable rows.
+- **Modes and submission** — `[mode]` renders `edit`, `readonly` or
+  `disabled`; `[submitHandler]` receives a valid submission and its rejection
+  becomes the form's error state, leaving persistence entirely to the host.
 
 ## Designer
 
@@ -116,6 +122,21 @@ components styled by YOUR M3 theme; unmapped types keep the accessible
 built-in renderers. Individual types can still be overridden by later
 `provideMosaicooForm({components})` calls.
 
+`provideMaterialForms()` returns `EnvironmentProviders`, so it belongs in the
+application (or route) providers. To scope the choice to a single component —
+or to pick a field set at runtime — provide the multi-token directly:
+
+```ts
+providers: [
+  { provide: MFORM_FIELD_COMPONENTS, useValue: MATERIAL_FIELD_COMPONENTS, multi: true },
+]
+```
+
+Both `MATERIAL_FIELD_COMPONENTS` and the token are exported, which is also how
+a host plugs in the components of its **own** design system for every mapped
+type — the surest way to make embedded forms indistinguishable from the rest
+of the application.
+
 ## Extending
 
 ```ts
@@ -131,9 +152,13 @@ bootstrapApplication(App, {
 ```
 
 A registered component receives `field`, `engine`, `path` and `tick` as signal
-inputs and talks to the form exclusively through the engine
-(`engine.getValue/setValue/markTouched`) — validation, conditional visibility
-and events keep working with no extra wiring.
+inputs (plus an optional `mode`) and talks to the form exclusively through the
+engine (`engine.getValue/setValue/markTouched`) — validation, conditional
+visibility and events keep working with no extra wiring. Inputs are matched by
+reflection, so a component that declares only part of the contract still works.
+
+File uploads follow the same idea: register `uploadFiles` and the transport,
+progress and storage stay on your side.
 
 ## Theming example
 
