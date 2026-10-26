@@ -59,6 +59,27 @@ scripts/
 | `npm run playground` | Serves the playground on port 4400 |
 | `npm run health-gate` | Packs both tarballs and validates them: the core runs from the tarball in a sandbox, and the Angular bundles are checked for structure and entry-point isolation |
 
+## Requirements
+
+- **Node.js 22.22.3+ or 24.15+** (Angular 22 refuses older runtimes; the CI runs
+  Node 24). With nvm-windows, `nvm use` switches the whole machine — prefer
+  prepending the version folder to `PATH` in the shell you use for this repo.
+- **TypeScript 6.0.x** (peer requirement of Angular 22).
+
+## Support lines
+
+| Line | Angular | Branch | npm dist-tag | Install |
+|---|---|---|---|---|
+| `0.10.x` and later | 22 | `master` | `latest` | `npm i @mosaicoo/form-core @mosaicoo/form-angular` |
+| `0.9.x` | 21 | `release/0.9.x` | `angular-21` | `npm i @mosaicoo/form-core@^0.9.4 @mosaicoo/form-angular@^0.9.4` |
+
+An application must run the same or a newer Angular major than the one the
+library was built with, so the `0.9.x` line stays on Angular 21 for consumers
+that have not upgraded yet. Fixes for that line land on `release/0.9.x`; its
+`publishConfig.tag` keeps those releases under `angular-21`, never `latest`.
+Because `^0.9.4` resolves to `<0.10.0`, consumers on the old line never
+receive the new one by accident. Both packages are versioned in lockstep.
+
 ## Releasing
 
 Versions are bumped in both `package.json` files, committed, then tagged `vX.Y.Z`.

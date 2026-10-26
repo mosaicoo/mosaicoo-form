@@ -24,7 +24,9 @@ export class MyPage {}
 
 ## Highlights
 
-- **Standalone, signals, zoneless-ready** — Angular 21+, OnPush throughout.
+- **Standalone, signals, zoneless-ready** — Angular 22+, OnPush throughout.
+  Still on Angular 21? Use the `0.9.x` line (see *Support lines* in the
+  repository README).
 - **Accessible by default** — linked labels, `aria-required/invalid/
   describedby`, `role=alert` errors, focus moves to the first invalid field
   on submit.

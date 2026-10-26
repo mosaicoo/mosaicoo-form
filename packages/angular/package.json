@@ -1,7 +1,7 @@
 {
   "name": "@mosaicoo/form-angular",
-  "version": "0.9.4",
-  "description": "Angular renderer for Mosaicoo Form: accessible, token-themable dynamic forms with wizard mode and host-provided dynamic options",
+  "version": "0.10.0",
+  "description": "Angular (v22+) renderer for Mosaicoo Form: accessible, token-themable dynamic forms with wizard mode and host-provided dynamic options",
   "license": "MIT",
   "author": "Mosaicoo",
   "homepage": "https://github.com/mosaicoo/mosaicoo-form#readme",
@@ -25,10 +25,10 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@angular/common": "^21.0.0",
-    "@angular/core": "^21.0.0",
-    "@angular/forms": "^21.0.0",
-    "@angular/material": "^21.0.0"
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@angular/material": "^22.0.0"
   },
   "peerDependenciesMeta": {
     "@angular/forms": {
@@ -39,8 +39,11 @@
     }
   },
   "dependencies": {
-    "@mosaicoo/form-core": "^0.9.4",
+    "@mosaicoo/form-core": "^0.10.0",
     "tslib": "^2.3.0"
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  }
 }

@@ -127,7 +127,10 @@ if (!fesm.includes('ɵɵ') && !fesm.includes('\\u0275')) {
   fail('FESM sem símbolos de partial compilation — build suspeito');
 }
 // Minificação escaparia/renomearia ɵ e quebraria o Linker (lição 0.1.0 do svg-engine).
-if (!/\n\s*\*/.test(fesm)) fail('FESM parece minificado — publicar SEM minificar');
+// O ng-packagr 22 REMOVE comentários do FESM, então a presença de JSDoc deixou de
+// servir como sinal; o invariante é código multilinha e indentado (nomes intactos).
+const fesmLines = fesm.split('\n').length;
+if (fesmLines < 200 || !/\n[\t ]+\S/.test(fesm)) fail('FESM parece minificado — publicar SEM minificar');
 // Isolamento dos entry points: o RUNTIME não pode importar designer/material.
 if (/from\s*['"][^'"]*(designer|material)[^'"]*['"]/.test(fesm)) {
   fail('FESM do runtime importa designer/material — entry points contaminados');

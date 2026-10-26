@@ -2,7 +2,6 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "../../out-tsc/app",
-    "baseUrl": "./",
     "lib": ["ES2022", "dom"],
     "types": [],
     "declaration": false,
