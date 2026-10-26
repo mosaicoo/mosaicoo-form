@@ -40,7 +40,8 @@
     "README.md"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "tag": "angular-21"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
