@@ -11,18 +11,6 @@ import type {
   SubmitResult,
 } from '@mosaicoo/form-core';
 
-interface PlaygroundConfig {
-  apiUrl: string;
-  apiKey: string;
-}
-
-interface FormEntry {
-  id?: string;
-  formName: string;
-  view: string;
-  form: string;
-}
-
 /** Exemplo local para uso sem API (exercita os principais tipos de campo). */
 const EXAMPLE_FORM = {
   display: 'form',
@@ -289,35 +277,6 @@ const MENSAGENS_PT_BR: Record<string, string> = {
         <h1>Mosaicoo Form</h1>
         <p class="tagline">Playground do renderer</p>
 
-        @if (!config()) {
-          <p class="hint">
-            Sem <code>config.local.json</code> — modo offline com o form de exemplo.
-          </p>
-        } @else if (!token()) {
-          <form class="login" (submit)="login($event)">
-            <input name="email" type="email" placeholder="E-mail" required [value]="email()" (input)="email.set(asValue($event))" />
-            <input name="password" type="password" placeholder="Senha" required [value]="password()" (input)="password.set(asValue($event))" />
-            <button type="submit" [disabled]="busy()">Entrar</button>
-            @if (loginError()) {
-              <p class="error">{{ loginError() }}</p>
-            }
-          </form>
-        } @else {
-          <nav class="form-list">
-            @for (entry of forms(); track entry.formName) {
-              <button
-                type="button"
-                [class.is-active]="selected()?.formName === entry.formName"
-                (click)="select(entry)"
-              >
-                {{ entry.formName }}
-              </button>
-            } @empty {
-              <p class="hint">Nenhum form com view=FORM na API.</p>
-            }
-          </nav>
-        }
-
         <button type="button" class="example" (click)="selectExample()">Form de exemplo</button>
         <button type="button" class="example" (click)="selectWizardExample()">Exemplo wizard</button>
         <button type="button" class="example" (click)="selectCrmExample()">Exemplo CRM (avançado)</button>
@@ -332,7 +291,7 @@ const MENSAGENS_PT_BR: Record<string, string> = {
         @if (source() !== null) {
           <div class="card">
             <div class="card-head">
-              <h2>{{ selected()?.formName || 'exemplo' }}</h2>
+              <h2>{{ title() }}</h2>
               <button type="button" class="mode-toggle" (click)="toggleDesign()">
                 {{ designing() ? '▶ Renderizar' : '✏ Design' }}
               </button>
@@ -377,14 +336,7 @@ const MENSAGENS_PT_BR: Record<string, string> = {
   `,
 })
 export class AppComponent implements OnInit {
-  readonly config = signal<PlaygroundConfig | null>(null);
-  readonly token = signal<string | null>(sessionStorage.getItem('mform-token'));
-  readonly email = signal('');
-  readonly password = signal('');
-  readonly busy = signal(false);
-  readonly loginError = signal('');
-  readonly forms = signal<FormEntry[]>([]);
-  readonly selected = signal<FormEntry | null>(null);
+  readonly title = signal('Form de exemplo');
   readonly source = signal<unknown>(null);
   readonly lastData = signal<Record<string, unknown>>({});
   readonly lastResult = signal<SubmitResult | null>(null);
@@ -397,89 +349,30 @@ export class AppComponent implements OnInit {
     this.designing.set(!this.designing());
   }
 
-  async ngOnInit(): Promise<void> {
-    try {
-      const response = await fetch('config.local.json');
-      if (response.ok) {
-        this.config.set((await response.json()) as PlaygroundConfig);
-        if (this.token()) await this.loadForms();
-      }
-    } catch {
-      /* modo offline */
-    }
-    if (this.source() === null) this.selectExample();
-  }
-
-  asValue(event: Event): string {
-    return (event.target as HTMLInputElement).value;
-  }
-
-  async login(event: Event): Promise<void> {
-    event.preventDefault();
-    const config = this.config();
-    if (!config) return;
-    this.busy.set(true);
-    this.loginError.set('');
-    try {
-      const response = await fetch(`${config.apiUrl}/User/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Api-Key': config.apiKey },
-        body: JSON.stringify({ email: this.email(), password: this.password() }),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const body = (await response.json()) as { token: string };
-      this.token.set(body.token);
-      sessionStorage.setItem('mform-token', body.token);
-      await this.loadForms();
-    } catch (error) {
-      this.loginError.set('Falha no login: ' + String(error));
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  private async loadForms(): Promise<void> {
-    const config = this.config();
-    const token = this.token();
-    if (!config || !token) return;
-    const response = await fetch(`${config.apiUrl}/CustomForm`, {
-      headers: { 'X-Api-Key': config.apiKey, Authorization: `Bearer ${token}` },
-    });
-    if (response.status === 401) {
-      this.token.set(null);
-      sessionStorage.removeItem('mform-token');
-      return;
-    }
-    const all = (await response.json()) as FormEntry[];
-    this.forms.set(all.filter((f) => f.view === 'FORM'));
-  }
-
-  select(entry: FormEntry): void {
-    this.selected.set(entry);
-    this.resetView();
-    this.source.set(entry.form);
+  ngOnInit(): void {
+    this.selectExample();
   }
 
   selectExample(): void {
-    this.selected.set(null);
+    this.title.set('Form de exemplo');
     this.resetView();
     this.source.set(EXAMPLE_FORM);
   }
 
   selectWizardExample(): void {
-    this.selected.set(null);
+    this.title.set('Exemplo wizard');
     this.resetView();
     this.source.set(EXAMPLE_WIZARD);
   }
 
   selectCrmExample(): void {
-    this.selected.set(null);
+    this.title.set('Exemplo CRM');
     this.resetView();
     this.source.set(EXAMPLE_CRM);
   }
 
   selectExtensoesExample(): void {
-    this.selected.set(null);
+    this.title.set('Exemplo extensões');
     this.resetView();
     this.source.set(EXAMPLE_EXTENSOES);
   }
@@ -552,10 +445,8 @@ export class AppComponent implements OnInit {
   }
 
   // -- options providers ----------------------------------------------------
-  // Substituem os scripts embutidos do acervo: o host resolve as listas
-  // dinâmicas com chamada autenticada própria (aqui, o catálogo /Feature).
-
-  private featureCatalog: Array<Record<string, unknown>> | null = null;
+  // O host resolve as listas dinâmicas (aqui, um catálogo local filtrado
+  // pelo texto digitado; numa aplicação real, uma chamada autenticada).
 
   readonly optionsProviders: OptionsProviderRegistry = {
     // Autocomplete do campo `reference` do exemplo CRM (catálogo local).
@@ -569,40 +460,6 @@ export class AppComponent implements OnInit {
       const filtro = (query ?? '').toLowerCase();
       return catalogo.filter((item) => item.label.toLowerCase().includes(filtro));
     },
-    featureGroup: async () => {
-      const catalog = await this.loadFeatureCatalog();
-      const groups = new Set<string>();
-      for (const feature of catalog) {
-        const group = String(feature['featureGroup'] ?? feature['FeatureGroup'] ?? '');
-        if (group) groups.add(group);
-      }
-      return [...groups].map((group) => ({ label: group, value: group }));
-    },
-    name: async (): Promise<FieldOption[]> => {
-      const catalog = await this.loadFeatureCatalog();
-      return catalog.map((feature) => {
-        const group = String(feature['featureGroup'] ?? feature['FeatureGroup'] ?? '');
-        const name = String(feature['name'] ?? feature['Name'] ?? '');
-        const display = String(feature['displayName'] ?? feature['DisplayName'] ?? name);
-        return { label: `${group} · ${display}`, value: name };
-      });
-    },
   };
 
-  private async loadFeatureCatalog(): Promise<Array<Record<string, unknown>>> {
-    if (this.featureCatalog) return this.featureCatalog;
-    const config = this.config();
-    const token = this.token();
-    if (!config || !token) return [];
-    try {
-      const response = await fetch(`${config.apiUrl}/Feature`, {
-        headers: { 'X-Api-Key': config.apiKey, Authorization: `Bearer ${token}` },
-      });
-      if (!response.ok) return [];
-      this.featureCatalog = (await response.json()) as Array<Record<string, unknown>>;
-      return this.featureCatalog;
-    } catch {
-      return [];
-    }
-  }
 }
