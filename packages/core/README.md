@@ -51,3 +51,7 @@ const result = engine.submit();       // { ok, data, errors }
   survive the round-trip untouched.
 
 Rendering layers: [`@mosaicoo/form-angular`](https://www.npmjs.com/package/@mosaicoo/form-angular).
+
+## License
+
+[MIT](./LICENSE) — Copyright (c) 2026 Mosaicoo.
