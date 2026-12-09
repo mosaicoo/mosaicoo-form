@@ -43,6 +43,7 @@ const core = pack(join(root, 'packages/core'));
 if (!core.files.some((f) => f === 'dist/index.js')) fail('tarball do core sem dist/index.js');
 if (!core.files.some((f) => f === 'dist/index.d.ts')) fail('tarball do core sem tipos');
 if (!core.files.some((f) => f === 'README.md')) fail('tarball do core sem README');
+if (!core.files.some((f) => f === 'LICENSE')) fail('tarball do core sem LICENSE');
 ok(`form-core empacotado (${core.files.length} arquivos)`);
 
 const sandbox = mkdtempSync(join(tmpdir(), 'mform-gate-'));
@@ -117,6 +118,7 @@ if (!ng.files.some((f) => f.startsWith('types/') && f.endsWith('.d.ts'))) {
   fail('tarball do form-angular sem tipos');
 }
 if (!ng.files.some((f) => f === 'README.md')) fail('tarball do form-angular sem README');
+if (!ng.files.some((f) => f === 'LICENSE')) fail('tarball do form-angular sem LICENSE');
 
 const fesm = readFileSync(join(ngDist, fesmPath), 'utf8');
 if (!fesm.includes("'@mosaicoo/form-core'") && !fesm.includes('"@mosaicoo/form-core"')) {
