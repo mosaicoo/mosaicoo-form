@@ -17,53 +17,6 @@
   h1 { font-size: 18px; margin: 0; }
   .tagline { margin: 0; font-size: 12px; color: #a79fd0; }
 
-  .login {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-
-    input {
-      font: inherit;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid #423a5e;
-      background: #2a2440;
-      color: inherit;
-    }
-
-    button {
-      font: inherit;
-      padding: 8px;
-      border: none;
-      border-radius: 6px;
-      background: #6d4bd0;
-      color: #fff;
-      cursor: pointer;
-    }
-  }
-
-  .form-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    overflow-y: auto;
-
-    button {
-      text-align: left;
-      font: inherit;
-      font-size: 13px;
-      padding: 8px 10px;
-      border: none;
-      border-radius: 6px;
-      background: none;
-      color: #cfc9ec;
-      cursor: pointer;
-
-      &:hover { background: #2a2440; }
-      &.is-active { background: #6d4bd0; color: #fff; }
-    }
-  }
-
   .example {
     font: inherit;
     font-size: 13px;
