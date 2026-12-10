@@ -22,8 +22,7 @@
     "accessibility"
   ],
   "publishConfig": {
-    "access": "public",
-    "tag": "angular-21"
+    "access": "public"
   },
   "peerDependencies": {
     "@angular/common": "^22.0.0",
