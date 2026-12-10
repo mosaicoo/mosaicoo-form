@@ -9,5 +9,5 @@ coverage/
 *.tsbuildinfo
 *.tgz
 
-# runtime config with API credentials — never commit
+# local-only runtime config (never committed)
 config.local.json
