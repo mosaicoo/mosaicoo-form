@@ -41,8 +41,7 @@
     "LICENSE"
   ],
   "publishConfig": {
-    "access": "public",
-    "tag": "angular-21"
+    "access": "public"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
