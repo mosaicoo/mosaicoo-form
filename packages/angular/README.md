@@ -171,3 +171,7 @@ progress and storage stay on your side.
   --mform-font: Georgia, serif;
 }
 ```
+
+## License
+
+[MIT](./LICENSE) — Copyright (c) 2026 Mosaicoo.

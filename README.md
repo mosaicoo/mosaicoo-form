@@ -92,3 +92,7 @@ Actively developed and published. The engine, interop, renderer, extension surfa
 visual designer, professional features (expressions, masks, async validation, files,
 locale-aware numbers) and the Material adapter are all in place, covered by the test
 suites of both packages.
+
+## License
+
+[MIT](./LICENSE) — Copyright (c) 2026 Mosaicoo.
