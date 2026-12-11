@@ -1,0 +1,27 @@
+# Code owners are requested for review automatically. When branch protection
+# requires a code owner review, a pull request touching these paths needs an
+# approval from the listed owner. Later, more specific patterns take precedence.
+
+# Default owner for everything in the repository.
+*                                 @mrcavalcanti
+
+# Public API surface of the published packages.
+/packages/core/src/index.ts       @mrcavalcanti
+/packages/core/src/interop/       @mrcavalcanti
+/packages/angular/src/public-api.ts            @mrcavalcanti
+/packages/angular/designer/src/public-api.ts   @mrcavalcanti
+/packages/angular/material/src/public-api.ts   @mrcavalcanti
+
+# Package manifests, build configuration and the release gate.
+/package.json                     @mrcavalcanti
+/package-lock.json                @mrcavalcanti
+/packages/*/package.json          @mrcavalcanti
+/angular.json                     @mrcavalcanti
+/tsconfig.base.json               @mrcavalcanti
+/scripts/                         @mrcavalcanti
+
+# CI, release automation and repository governance.
+/.github/                         @mrcavalcanti
+/SECURITY.md                      @mrcavalcanti
+/LICENSE                          @mrcavalcanti
+/packages/*/LICENSE               @mrcavalcanti

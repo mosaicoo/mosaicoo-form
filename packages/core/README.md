@@ -5,6 +5,17 @@ serializable schema and runs it: values, touched/dirty state, conditional
 visibility, validation, repeatable rows and submission — with no DOM and no
 framework, so any rendering layer can project it.
 
+## Installation
+
+```bash
+npm install @mosaicoo/form-core
+```
+
+Ships as ES modules with TypeScript declarations and has no runtime
+dependencies. It runs in browsers and in Node.js.
+
+## Usage
+
 ```ts
 import { createFormEngine, createLegacyImporter, importForm } from '@mosaicoo/form-core';
 
@@ -50,7 +61,16 @@ const result = engine.submit();       // { ok, data, errors }
   with idempotent round-trip. Native-only features and host listing hints
   survive the round-trip untouched.
 
+## Entry points
+
+| Import | Contents |
+|---|---|
+| `@mosaicoo/form-core` | Everything listed above |
+| `@mosaicoo/form-core/interop` | Importer and exporter contracts and the `legacy` dialect only |
+
 Rendering layers: [`@mosaicoo/form-angular`](https://www.npmjs.com/package/@mosaicoo/form-angular).
+Project repository, changelog and contribution guide:
+[github.com/mosaicoo/mosaicoo-form](https://github.com/mosaicoo/mosaicoo-form).
 
 ## License
 

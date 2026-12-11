@@ -5,6 +5,23 @@ renders dynamic forms at runtime from a schema (or any definition an importer
 understands), with validation, conditional visibility, repeatable rows, tabs
 and wizard mode — accessible by default and themable by CSS tokens.
 
+## Installation
+
+```bash
+npm install @mosaicoo/form-core @mosaicoo/form-angular
+```
+
+| Peer dependency | Version | Required for |
+|---|---|---|
+| `@angular/core`, `@angular/common` | `^22.0.0` | Always |
+| `@angular/forms` | `^22.0.0` | Optional |
+| `@angular/material` | `^22.0.0` | Optional, only for the `/material` entry point |
+
+Angular 21 applications use the `0.9.x` line:
+`npm install @mosaicoo/form-core@angular-21 @mosaicoo/form-angular@angular-21`.
+
+## Usage
+
 ```ts
 import { FormRendererComponent } from '@mosaicoo/form-angular';
 
@@ -25,8 +42,7 @@ export class MyPage {}
 ## Highlights
 
 - **Standalone, signals, zoneless-ready** — Angular 22+, OnPush throughout.
-  Still on Angular 21? Use the `0.9.x` line (see *Support lines* in the
-  repository README).
+  Angular 21 applications use the `0.9.x` line (see *Installation*).
 - **Accessible by default** — linked labels, `aria-required/invalid/
   describedby`, `role=alert` errors, focus moves to the first invalid field
   on submit.
@@ -34,7 +50,7 @@ export class MyPage {}
   containers as steps; *Next* is blocked by per-step validation and submit
   jumps to the step owning the first error.
 - **Dynamic options without scripts** — `[optionsProviders]` maps named
-  providers to host functions (authenticated APIs, caching, tenant catalogs);
+  providers to host functions (authenticated APIs, caching, per-account catalogs);
   `refreshOn` re-resolves when observed data changes.
 - **Own look, host's brand** — every style reads a `--mform-*` CSS custom
   property with a built-in fallback. Define the tokens on any ancestor and
@@ -80,7 +96,7 @@ contribute a palette entry; the Inspector edits its settings through the
 ```
 
 **Workspace** — panels (Fields, Structure, Properties) dock left or right or
-hide, with presets and per-user persistence, like a professional IDE.
+hide, with presets and per-user persistence.
 
 **Drag and drop** — drag palette entries onto the canvas, INTO containers and
 into individual columns; reorder nodes by dragging. Drop zones highlight the
@@ -171,6 +187,17 @@ progress and storage stay on your side.
   --mform-font: Georgia, serif;
 }
 ```
+
+## Entry points
+
+| Import | Contents |
+|---|---|
+| `@mosaicoo/form-angular` | Runtime renderer, field registry and providers |
+| `@mosaicoo/form-angular/designer` | Visual designer (loaded only by applications that author forms) |
+| `@mosaicoo/form-angular/material` | Material Design 3 field components |
+
+Project repository, changelog and contribution guide:
+[github.com/mosaicoo/mosaicoo-form](https://github.com/mosaicoo/mosaicoo-form).
 
 ## License
 
