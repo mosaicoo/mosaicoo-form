@@ -52,6 +52,7 @@ npm test
 | `npm test` | Runs the core tests (Vitest) and the Angular tests (`ng test`) once |
 | `npm run test:core` | Core tests only |
 | `npm run test:angular` | Angular tests only |
+| `npm run lint` | Lints TypeScript, inline templates and scripts with ESLint (`npx eslint . --fix` applies safe fixes) |
 | `npm run playground` | Serves the playground on port 4400 |
 | `npm run crm` | Serves the CRM example on port 4401 |
 | `npm run health-gate` | Packs both packages and validates the tarballs (run after `npm run build`) |
@@ -102,12 +103,12 @@ explains the migration.
 
 1. Fork the repository and create a branch from `master`.
 2. Keep the change focused; unrelated refactors go in separate pull requests.
-3. Run `npm run build`, `npm test` and `npm run health-gate` locally.
+3. Run `npm run lint`, `npm run build`, `npm test` and `npm run health-gate` locally.
 4. Update the documentation and the `Unreleased` section of
    [CHANGELOG.md](./CHANGELOG.md) when behavior or public API changes.
 5. Open the pull request against `master` and fill in the template.
 
-The CI must pass and a maintainer must approve before a pull request is merged.
+The CI runs the same checks plus production builds of the example applications. It must pass, and a maintainer must approve, before a pull request is merged.
 Fixes that also apply to the Angular 21 line are backported to `release/0.9.x` by a
 maintainer after the change lands on `master`.
 

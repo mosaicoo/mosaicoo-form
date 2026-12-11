@@ -24,7 +24,7 @@ Closes #<!-- issue number, if any -->
 
 ## Checklist
 
-- [ ] `npm run build`, `npm test` and `npm run health-gate` pass locally
+- [ ] `npm run lint`, `npm run build`, `npm test` and `npm run health-gate` pass locally
 - [ ] Tests cover the change, including the reverse action where it applies
 - [ ] Public API changes are exported from the entry point and documented
 - [ ] Documentation and the `Unreleased` section of `CHANGELOG.md` are updated

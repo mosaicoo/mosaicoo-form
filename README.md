@@ -128,6 +128,7 @@ docs/
 npm ci
 npm run build        # core (tsc), then the Angular package and its entry points
 npm test             # core (Vitest) and Angular unit tests
+npm run lint         # ESLint for TypeScript, templates and scripts
 npm run playground   # http://localhost:4400
 npm run crm          # http://localhost:4401
 npm run health-gate  # packs both tarballs and validates them

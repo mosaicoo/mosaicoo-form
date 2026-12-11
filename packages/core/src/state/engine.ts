@@ -3,7 +3,6 @@ import { collectInputs, walkSchema, type WalkEntry } from '../schema/walk.js';
 import { cloneDeep } from '../util/clone.js';
 import {
   compileExpression,
-  evaluateExpression,
   makeDataResolver,
   type CompiledExpression,
 } from '../expression/expression.js';

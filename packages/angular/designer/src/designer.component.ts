@@ -100,6 +100,8 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
   ],
   styleUrls: ['./designer-theme.css'],
   template: `
+    <!-- Keyboard shortcuts are delegated from the focused control inside the shell. -->
+    <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -->
     <div class="dz-shell" (keydown)="onKeydown($event)">
       <header class="dz-toolbar">
         <div class="dz-tools">
@@ -238,6 +240,8 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
             </aside>
           }
 
+          <!-- Clicking the empty canvas clears the selection; Esc does the same from the keyboard. -->
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
           <main class="dz-canvas" [class.is-dragging]="isDragging()" (click)="select(null)">
             @for (node of draft().fields; track node.key; let i = $index) {
               <div
@@ -360,6 +364,7 @@ function rekeyBlock(node: FieldNode, schema: FormSchema): FieldNode {
                     role="treeitem"
                     class="dz-tree-item"
                     [class.is-selected]="isSelectedPath(item.path)"
+                    [attr.aria-selected]="isSelectedPath(item.path)"
                     [style.padding-left.px]="8 + item.depth * 14"
                     (click)="select(item.path)"
                   >
@@ -395,6 +400,8 @@ export class FormDesignerComponent {
   /** Extra palette groups contributed by the host. */
   readonly extraCatalog = input<CatalogGroup[]>([]);
   /** Replaces the built-in palette (e.g. a translated DEFAULT_CATALOG). */
+  // Public input name is `catalog`; the alias keeps it apart from the computed palette.
+  // eslint-disable-next-line @angular-eslint/no-input-rename
   readonly catalogOverride = input<CatalogGroup[] | null>(null, { alias: 'catalog' });
   /** Designer texts; partial overrides fall back to English. */
   readonly labels = input(DESIGNER_LABELS_EN, {
