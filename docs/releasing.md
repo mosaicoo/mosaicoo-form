@@ -61,10 +61,15 @@ major available after `master` moves forward:
    git push origin vX.Y.Z
    ```
 
-5. **Publish**: the tag starts the [release workflow](../.github/workflows/release.yml),
-   which installs with `npm ci`, builds, runs the tests and the health gate, and then
-   publishes `@mosaicoo/form-core` followed by `@mosaicoo/form-angular`. Publishing
-   uses npm Trusted Publishing (OIDC), so no npm token is stored in the repository.
+5. **Publish**: the tag starts the [release workflow](../.github/workflows/release.yml).
+   The job runs in the `npm-release` environment, so a maintainer approves it before
+   it starts. It first verifies that the tag points to a commit of `master` or a
+   `release/**` branch, that the tag matches both package versions, and that
+   `publishConfig.tag` matches the line (absent on `master`, present on maintenance
+   branches). It then installs with `npm ci`, builds, runs the tests and the health
+   gate, and publishes `@mosaicoo/form-core` followed by `@mosaicoo/form-angular`.
+   Publishing uses npm Trusted Publishing (OIDC), so no npm token is stored in the
+   repository.
 6. **Verify** the result on npm:
 
    ```bash

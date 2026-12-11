@@ -31,7 +31,7 @@ const schema: FormSchema = {
 /** Custom field implementing the MformFieldComponent input contract. */
 @Component({
   selector: 'test-tags-field',
-  template: `<div class="custom-tags" (click)="write()">{{ current() }}</div>`,
+  template: `<button type="button" class="custom-tags" (click)="write()">{{ current() }}</button>`,
 })
 class TagsFieldComponent {
   readonly field = input.required<InputField>();

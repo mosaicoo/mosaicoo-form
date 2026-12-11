@@ -347,6 +347,8 @@ function formatBytes(bytes: number): string {
                       [value]="refDisplay()"
                       [placeholder]="field().placeholder || ''"
                       [disabled]="controlDisabled()"
+                      aria-autocomplete="list"
+                      [attr.aria-controls]="controlId() + '-listbox'"
                       [attr.aria-expanded]="refOpen()"
                       [attr.aria-invalid]="errors().length > 0 || null"
                       [attr.aria-describedby]="describedBy()"
@@ -354,9 +356,9 @@ function formatBytes(bytes: number): string {
                       (blur)="refBlur()"
                     />
                     @if (refOpen() && refOptions().length > 0) {
-                      <ul class="mform-ref-list" role="listbox">
+                      <ul class="mform-ref-list" role="listbox" [id]="controlId() + '-listbox'">
                         @for (option of refOptions(); track option.value) {
-                          <li role="option">
+                          <li role="option" [attr.aria-selected]="option.value === value()">
                             <button type="button" (click)="refPick(option)">{{ option.label }}</button>
                           </li>
                         }

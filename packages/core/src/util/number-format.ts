@@ -46,7 +46,7 @@ export function parseNumber(input: string, spec?: NumberFormatSpec): number | un
   }
   const groupSeparator = decimalSeparator === ',' ? '.' : ',';
   const normalized = trimmed
-    .replace(/[^\d,.\-]/g, '')
+    .replace(/[^\d,.-]/g, '')
     .split(groupSeparator)
     .join('')
     .replace(decimalSeparator, '.');
