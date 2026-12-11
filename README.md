@@ -1,98 +1,158 @@
 # Mosaicoo Form
 
+[![CI](https://github.com/mosaicoo/mosaicoo-form/actions/workflows/ci.yml/badge.svg)](https://github.com/mosaicoo/mosaicoo-form/actions/workflows/ci.yml)
+[![npm: form-core](https://img.shields.io/npm/v/@mosaicoo/form-core?label=%40mosaicoo%2Fform-core)](https://www.npmjs.com/package/@mosaicoo/form-core)
+[![npm: form-angular](https://img.shields.io/npm/v/@mosaicoo/form-angular?label=%40mosaicoo%2Fform-angular)](https://www.npmjs.com/package/@mosaicoo/form-angular)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
 Framework-agnostic form engine: **build, validate and render dynamic forms at runtime**.
 
 Mosaicoo Form separates the *form model* from the *rendering layer*. The core is pure
-TypeScript with zero framework dependencies — schema, state, expressions, conditional
-logic and validation all live there. Framework packages (Angular first) project that
-state into accessible UI components themed by CSS custom properties.
+TypeScript with zero runtime dependencies: schema, state, expressions, conditional
+logic and validation all live there. The Angular package projects that state into
+accessible UI components themed by CSS custom properties, and adds a visual designer
+and a Material Design 3 adapter as optional entry points.
 
 ## Packages
 
 | Package | Description |
 |---|---|
-| `@mosaicoo/form-core` | Headless engine: schema model, form state, validation, expressions, conditional visibility, importers/exporters |
-| `@mosaicoo/form-angular` | Angular renderer (`<mform-renderer>`) themed by `--mform-*` tokens, plus two extra entry points: `/designer` (visual authoring) and `/material` (Material Design 3 fields) |
+| [`@mosaicoo/form-core`](./packages/core/README.md) | Headless engine: schema model, form state, validation, expressions, conditional visibility, importers/exporters |
+| [`@mosaicoo/form-angular`](./packages/angular/README.md) | Angular renderer (`<mform-renderer>`) themed by `--mform-*` tokens, plus two optional entry points: `/designer` (visual authoring) and `/material` (Material Design 3 fields) |
 
-Both packages are published on npm under the same version and released together.
+Both packages share the same version number and are released together.
 
-## Design principles
+## Features
 
-- **Headless core** — every behavior (value tracking, validation, visibility,
-  calculations) is testable without a DOM and reusable by any rendering layer.
-- **Own schema, open doors** — Mosaicoo Form has its own clean, versioned schema.
-  Existing form definitions from other ecosystems are converted through pluggable
-  **importers** (a `legacy` importer ships first; more formats can be added).
-- **No code in definitions** — stored definitions never carry executable code. Dynamic
+- **Headless core**: value tracking, validation, visibility and calculations are
+  testable without a DOM and reusable by any rendering layer.
+- **Versioned schema with importers**: forms are described by a versioned JSON schema
+  (`migrateSchema()` upgrades older documents). Definitions in other formats are
+  converted through pluggable importers; a `legacy` importer and exporter for the
+  components-tree dialect ship with the core.
+- **No code in definitions**: stored definitions never carry executable code. Dynamic
   behavior comes from a safe expression language (parsed, never `eval`ed) and from
-  named providers the host registers.
-- **Graceful degradation** — unknown field types never break a render; they degrade to
+  named providers registered by the host application.
+- **Graceful degradation**: unknown field types never break a render; they degrade to
   a placeholder and surface a structured warning.
-- **Themable by tokens, or by your own components** — components ship with a complete
-  standalone style driven by `--mform-*` CSS custom properties; a host can override the
-  tokens, adopt the Material adapter, or register its own design-system components for
-  any field type.
-- **Accessible by default** — labelled controls, keyboard navigation, announced error
-  messages, focus management on submit.
+- **Themable by tokens or by your own components**: every style reads a `--mform-*`
+  CSS custom property. A host can override the tokens, use the Material adapter, or
+  register its own design-system components for any field type.
+- **Accessible by default**: labelled controls, keyboard navigation, announced error
+  messages and focus management on submit.
+
+## Installation
+
+```bash
+npm install @mosaicoo/form-core @mosaicoo/form-angular
+```
+
+`@mosaicoo/form-core` alone is enough for headless use (Node.js or any framework).
+The Material adapter additionally requires `@angular/material`.
+
+## Quick start
+
+```ts
+import { Component } from '@angular/core';
+import { FormRendererComponent } from '@mosaicoo/form-angular';
+import type { FormSchema, SubmitResult } from '@mosaicoo/form-core';
+
+const schema: FormSchema = {
+  version: 1,
+  fields: [
+    { kind: 'input', key: 'name', type: 'text', label: 'Name', dataType: 'string',
+      validators: [{ type: 'required' }] },
+    { kind: 'input', key: 'email', type: 'email', label: 'Email', dataType: 'string' },
+    { kind: 'static', key: 'send', type: 'button', label: 'Send', props: { action: 'submit' } },
+  ],
+};
+
+@Component({
+  selector: 'app-contact',
+  imports: [FormRendererComponent],
+  template: `<mform-renderer [schema]="schema" (submitted)="onSubmit($event)" />`,
+})
+export class ContactComponent {
+  readonly schema = schema;
+
+  onSubmit(result: SubmitResult): void {
+    if (result.ok) console.log(result.data);
+  }
+}
+```
+
+See the package READMEs for the full API: [core](./packages/core/README.md) and
+[Angular](./packages/angular/README.md).
+
+## Requirements and compatibility
+
+| Release line | Angular | Node.js | Branch | npm dist-tag |
+|---|---|---|---|---|
+| `0.10.x` | 22 | `^22.22.3`, `^24.15.0` or `>=26` | `master` | `latest` |
+| `0.9.x` | 21 | any version supported by Angular 21 | `release/0.9.x` | `angular-21` |
+
+```bash
+# Angular 22 applications
+npm install @mosaicoo/form-core @mosaicoo/form-angular
+
+# Angular 21 applications
+npm install @mosaicoo/form-core@angular-21 @mosaicoo/form-angular@angular-21
+```
+
+An application must run the same or a newer Angular major than the one the library
+was built with, so the `0.9.x` line stays available for Angular 21 applications.
+Because `^0.9.x` ranges never resolve to `0.10.0`, those applications do not receive
+the Angular 22 line by accident. See [docs/releasing.md](./docs/releasing.md) for the
+versioning policy.
 
 ## Repository layout
 
 ```
 packages/
-  core/         @mosaicoo/form-core
-  angular/      @mosaicoo/form-angular
-    designer/     secondary entry point: @mosaicoo/form-angular/designer
-    material/     secondary entry point: @mosaicoo/form-angular/material
+  core/          @mosaicoo/form-core
+  angular/       @mosaicoo/form-angular
+    designer/      secondary entry point: @mosaicoo/form-angular/designer
+    material/      secondary entry point: @mosaicoo/form-angular/material
 apps/
-  playground/   demo & integration playground (port 4400)
-  crm/          real-estate CRM: a pure consumer used as a validation case (port 4500)
+  playground/    interactive examples, renderer and designer (port 4400)
+  crm/           example application built only on the public API (port 4401)
 scripts/
-  health-gate.mjs  packs the real tarballs and runs them before a release
+  health-gate.mjs  packs the real tarballs and validates them before a release
+docs/
+  releasing.md   versioning policy and release procedure
 ```
 
-## Scripts
+## Local development
 
-| Command | What it does |
-|---|---|
-| `npm run build` | Builds core (tsc) then the Angular package with its three entry points |
-| `npm run test` | Core (vitest) + Angular unit tests |
-| `npm run playground` | Serves the playground on port 4400 |
-| `npm run health-gate` | Packs both tarballs and validates them: the core runs from the tarball in a sandbox, and the Angular bundles are checked for structure and entry-point isolation |
+```bash
+npm ci
+npm run build        # core (tsc), then the Angular package and its entry points
+npm test             # core (Vitest) and Angular unit tests
+npm run playground   # http://localhost:4400
+npm run crm          # http://localhost:4401
+npm run health-gate  # packs both tarballs and validates them
+```
 
-## Requirements
+The example applications compile the package sources directly through TypeScript
+path mappings, so library changes show up in them without a rebuild.
+[CONTRIBUTING.md](./CONTRIBUTING.md) describes the full workflow.
 
-- **Node.js 22.22.3+ or 24.15+** (Angular 22 refuses older runtimes; the CI runs
-  Node 24). With nvm-windows, `nvm use` switches the whole machine — prefer
-  prepending the version folder to `PATH` in the shell you use for this repo.
-- **TypeScript 6.0.x** (peer requirement of Angular 22).
+## Contributing
 
-## Support lines
+Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a
+pull request, and follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
 
-| Line | Angular | Branch | npm dist-tag | Install |
-|---|---|---|---|---|
-| `0.10.x` and later | 22 | `master` | `latest` | `npm i @mosaicoo/form-core @mosaicoo/form-angular` |
-| `0.9.x` | 21 | `release/0.9.x` | `angular-21` | `npm i @mosaicoo/form-core@^0.9.4 @mosaicoo/form-angular@^0.9.4` |
+## Security
 
-An application must run the same or a newer Angular major than the one the
-library was built with, so the `0.9.x` line stays on Angular 21 for consumers
-that have not upgraded yet. Fixes for that line land on `release/0.9.x`; its
-`publishConfig.tag` keeps those releases under `angular-21`, never `latest`.
-Because `^0.9.4` resolves to `<0.10.0`, consumers on the old line never
-receive the new one by accident. Both packages are versioned in lockstep.
-
-## Releasing
-
-Versions are bumped in both `package.json` files, committed, then tagged `vX.Y.Z`.
-The tag triggers the release workflow, which builds, tests, runs the health gate and
-publishes to npm through Trusted Publishing (OIDC) — core first, then Angular.
+Do not report vulnerabilities in public issues. Follow [SECURITY.md](./SECURITY.md).
 
 ## Status
 
-Actively developed and published. The engine, interop, renderer, extension surface,
-visual designer, professional features (expressions, masks, async validation, files,
-locale-aware numbers) and the Material adapter are all in place, covered by the test
-suites of both packages.
+Both packages are published on npm and maintained. The project follows
+[Semantic Versioning](https://semver.org/); while the major version is `0`, a minor
+release may contain breaking changes, which are listed in the
+[changelog](./CHANGELOG.md).
 
 ## License
 
-[MIT](./LICENSE) — Copyright (c) 2026 Mosaicoo.
+[MIT](./LICENSE). Copyright (c) 2026 Mosaicoo.

@@ -15,6 +15,7 @@
     "build:core": "npm run build -w @mosaicoo/form-core",
     "build:angular": "ng build form-angular",
     "playground": "ng serve playground --port 4400",
+    "crm": "ng serve crm --port 4401",
     "health-gate": "node scripts/health-gate.mjs"
   },
   "dependencies": {
