@@ -12,7 +12,7 @@ const FIXTURE = {
     {
       type: 'panel',
       key: 'step1',
-      title: 'Identificação',
+      title: 'Identification',
       components: [
         {
           type: 'textfield',
@@ -33,7 +33,7 @@ const FIXTURE = {
         {
           type: 'select',
           key: 'catalog',
-          label: 'Catálogo',
+          label: 'Catalog',
           dataSrc: 'custom',
           refreshOn: 'data',
           data: { custom: 'values = loadCatalog();' },
@@ -65,7 +65,7 @@ const FIXTURE = {
         {
           type: 'container',
           key: 'address',
-          label: 'Endereço',
+          label: 'Address',
           components: [{ type: 'textfield', key: 'city', label: 'Cidade', input: true }],
         },
         {
@@ -107,7 +107,7 @@ describe('exportLegacyForm', () => {
     expect(legacy.display).toBe('wizard');
 
     const step1 = legacy.components[0]!;
-    expect(step1).toMatchObject({ type: 'panel', title: 'Identificação' });
+    expect(step1).toMatchObject({ type: 'panel', title: 'Identification' });
 
     const [name, color, catalog] = (step1['components'] as Array<Record<string, unknown>>);
     expect(name).toMatchObject({

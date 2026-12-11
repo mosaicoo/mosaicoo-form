@@ -7,11 +7,11 @@ import { AppComponent } from './app/app.component';
 bootstrapApplication(AppComponent, {
   providers: [
     provideZonelessChangeDetection(),
-    // Adapter Material/M3: troca os controles nativos pelos componentes
-    // Material sem tocar em engine, validação, condicionais ou cálculos.
+    // Material Design 3 fields replace the built-in controls; the engine,
+    // validation, conditions and calculations are unchanged.
     provideMaterialForms(),
-    // Upload do HOST: aqui apenas simulado (nome + url local); numa app real
-    // seria o serviço de arquivos autenticado da plataforma.
+    // Host-owned upload, simulated here (name and a local URL). A real
+    // application would call its own authenticated file service.
     provideMosaicooForm({
       uploadFiles: async (file) => ({
         name: file.name,

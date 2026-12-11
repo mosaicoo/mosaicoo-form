@@ -297,38 +297,38 @@ describe('FormEngine', () => {
     const rowSchema: FormSchema = {
       version: 1,
       fields: [
-        { kind: 'input', key: 'tipo', type: 'text', dataType: 'string', defaultValue: 'raiz' },
+        { kind: 'input', key: 'category', type: 'text', dataType: 'string', defaultValue: 'root' },
         {
-          kind: 'container', key: 'itens', type: 'datagrid', dataScope: 'array',
+          kind: 'container', key: 'items', type: 'datagrid', dataScope: 'array',
           children: [
-            { kind: 'input', key: 'tipo', type: 'text', dataType: 'string' },
+            { kind: 'input', key: 'category', type: 'text', dataType: 'string' },
             {
-              kind: 'input', key: 'detalhe', type: 'text', dataType: 'string',
-              conditional: { show: true, op: 'eq', field: 'tipo', value: 'especial' },
+              kind: 'input', key: 'detail', type: 'text', dataType: 'string',
+              conditional: { show: true, op: 'eq', field: 'category', value: 'special' },
               validators: [{ type: 'required' }],
             },
             {
-              kind: 'input', key: 'nota', type: 'text', dataType: 'string',
-              conditional: { show: true, expression: "tipo == 'especial'" },
+              kind: 'input', key: 'note', type: 'text', dataType: 'string',
+              conditional: { show: true, expression: "category == 'special'" },
             },
           ],
         },
       ],
     };
     const engine = createFormEngine(rowSchema);
-    engine.addRow('itens');
-    engine.setValue('itens.0.tipo', 'especial');
-    engine.setValue('itens.1.tipo', 'comum');
+    engine.addRow('items');
+    engine.setValue('items.0.category', 'special');
+    engine.setValue('items.1.category', 'regular');
 
-    // simple and expression conditions both read the row's own `tipo`
-    expect(engine.isVisible('itens.0.detalhe')).toBe(true);
-    expect(engine.isVisible('itens.1.detalhe')).toBe(false);
-    expect(engine.isVisible('itens.0.nota')).toBe(true);
-    expect(engine.isVisible('itens.1.nota')).toBe(false);
+    // simple and expression conditions both read the row's own `category`
+    expect(engine.isVisible('items.0.detail')).toBe(true);
+    expect(engine.isVisible('items.1.detail')).toBe(false);
+    expect(engine.isVisible('items.0.note')).toBe(true);
+    expect(engine.isVisible('items.1.note')).toBe(false);
 
     // required only applies to the row where the field is visible
     const errors = engine.validate();
-    expect(errors.map((e) => e.path)).toEqual(['itens.0.detalhe']);
+    expect(errors.map((e) => e.path)).toEqual(['items.0.detail']);
   });
 
   it('applies length rules to arrays (files, tags, multi-select)', () => {
@@ -402,14 +402,14 @@ describe('FormEngine', () => {
       ],
     };
     const engine = createFormEngine(asyncSchema, {
-      validators: { unique: async (value) => value === 'livre' || 'Código já usado' },
-      initialData: { code: 'ocupado' },
+      validators: { unique: async (value) => value === 'free' || 'Code already used' },
+      initialData: { code: 'taken' },
     });
     const bad = await engine.submitAsync();
     expect(bad.ok).toBe(false);
-    expect(bad.errors[0]?.message).toBe('Código já usado');
+    expect(bad.errors[0]?.message).toBe('Code already used');
 
-    engine.setValue('code', 'livre');
+    engine.setValue('code', 'free');
     const good = await engine.submitAsync();
     expect(good.ok).toBe(true);
   });
@@ -422,8 +422,8 @@ describe('FormEngine', () => {
         {
           kind: 'container', key: 'passo1', type: 'panel', dataScope: 'inherit',
           children: [{
-            kind: 'input', key: 'codigo', type: 'text', label: 'Código', dataType: 'string',
-            validators: [{ type: 'custom', name: 'unico' }],
+            kind: 'input', key: 'code', type: 'text', label: 'Code', dataType: 'string',
+            validators: [{ type: 'custom', name: 'unique' }],
           }],
         },
         {
@@ -436,16 +436,16 @@ describe('FormEngine', () => {
       ],
     };
     const engine = createFormEngine(wizardSchema, {
-      validators: { unico: async (value) => value !== 'ocupado' || 'Código em uso' },
-      initialData: { codigo: 'ocupado' },
+      validators: { unique: async (value) => value !== 'taken' || 'Code in use' },
+      initialData: { code: 'taken' },
     });
 
     const step1 = await engine.validateContainerAsync('passo1');
-    expect(step1.map((e) => e.message)).toEqual(['Código em uso']);
+    expect(step1.map((e) => e.message)).toEqual(['Code in use']);
     // the other step's required field was NOT validated
     expect(engine.getFieldErrors('outro')).toEqual([]);
 
-    engine.setValue('codigo', 'livre');
+    engine.setValue('code', 'free');
     expect(await engine.validateContainerAsync('passo1')).toEqual([]);
   });
 

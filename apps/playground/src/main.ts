@@ -8,9 +8,8 @@ import { KanbanFieldComponent } from './app/kanban-field.component';
 bootstrapApplication(AppComponent, {
   providers: [
     provideZonelessChangeDetection(),
-    // Extensões do host: componentes custom registrados por DI — a lib não
-    // conhece nenhum deles. `kanban` prova que um componente externo rico
-    // (um quadro, um mapa, um editor) vira campo do formulário.
+    // Host field types registered through dependency injection; the library
+    // knows none of them.
     provideMosaicooForm({
       components: {
         tags: TagsFieldComponent,

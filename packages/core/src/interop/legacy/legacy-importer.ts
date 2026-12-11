@@ -12,8 +12,8 @@ import type { FormImporter, ImportResult, ImportWarning } from '../importer.js';
 import { ImportError } from '../importer.js';
 
 /**
- * Importer for the "legacy" JSON form definitions currently stored by the
- * platform (a components-tree dialect). Converts them into the Mosaicoo Form
+ * Importer for JSON form definitions in the components-tree dialect
+ * (importer id `legacy`). Converts them into the Mosaicoo Form
  * schema, degrading gracefully: anything it cannot express becomes a
  * structured warning, never a hard failure.
  */
@@ -220,7 +220,7 @@ export class LegacyImporter implements FormImporter {
       });
     }
     if (type === 'table') {
-      // No table layout in the schema yet: flatten cells row by row.
+      // The schema has no table layout: cells are flattened row by row.
       warnings.push({
         code: 'degraded-layout',
         message: 'Table layout flattened to a sequential container.',
@@ -460,7 +460,7 @@ export class LegacyImporter implements FormImporter {
   /**
    * Maps dynamic option sources. Stored scripts are never executed: they
    * become a named provider contract the host fulfills, with the original
-   * script preserved (props.optionsScript) for reference during migration.
+   * script preserved (props.optionsScript) for reference.
    */
   private applyOptionsSource(
     component: LegacyComponent,

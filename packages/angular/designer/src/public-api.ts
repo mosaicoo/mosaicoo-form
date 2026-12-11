@@ -2,8 +2,8 @@
  * Designer entry point (`@mosaicoo/form-angular/designer`).
  *
  * Authoring lives behind this secondary entry so applications that only
- * RENDER forms never load designer code — required for federated hosts and
- * lazy loading.
+ * RENDER forms never load designer code, and authoring screens can be
+ * lazy loaded.
  */
 export { FormDesignerComponent } from './designer.component.js';
 export { DesignerNodeComponent } from './designer-node.component.js';

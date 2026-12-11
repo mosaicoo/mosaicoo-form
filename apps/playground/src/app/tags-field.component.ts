@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import type { FormEngine, InputField } from '@mosaicoo/form-core';
 
 /**
- * Componente de campo CUSTOM do host (contrato MformFieldComponent):
- * demonstra o registry de componentes — o tipo `tags` não tem renderer
- * embutido na lib e é fornecido pela aplicação via provideMosaicooForm.
+ * Custom host field (MformFieldComponent contract). The library has no
+ * built-in renderer for the `tags` type; the application provides this one
+ * through `provideMosaicooForm`.
  */
 @Component({
   selector: 'app-tags-field',
@@ -37,13 +37,13 @@ import type { FormEngine, InputField } from '@mosaicoo/form-core';
         @for (tag of tags(); track tag; let i = $index) {
           <span class="chip">
             {{ tag }}
-            <button type="button" (click)="remove(i)" [attr.aria-label]="'Remover ' + tag">✕</button>
+            <button type="button" (click)="remove(i)" [attr.aria-label]="'Remove ' + tag">✕</button>
           </span>
         }
         <input
           [id]="id()"
           type="text"
-          placeholder="Digite e Enter…"
+          placeholder="Type and press Enter…"
           (keydown.enter)="add($event)"
           (blur)="touch()"
         />

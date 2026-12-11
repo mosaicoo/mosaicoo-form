@@ -1,10 +1,9 @@
 /*
  * Runtime entry point of @mosaicoo/form-angular.
  *
- * Architectural note: this primary entry stays runtime-only. Authoring
- * tooling (the visual designer) will ship as a SECONDARY entry point
- * (`@mosaicoo/form-angular/designer`) so applications that only render
- * forms never load authoring code — a requirement for federated hosts.
+ * This primary entry is runtime-only. The visual designer ships as the
+ * secondary entry point `@mosaicoo/form-angular/designer`, so applications
+ * that only render forms never load authoring code.
  */
 export { FormRendererComponent } from './lib/form-renderer.component.js';
 export { FormNodeComponent, type FormMode } from './lib/form-node.component.js';

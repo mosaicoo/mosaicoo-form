@@ -25,10 +25,10 @@ export interface FieldOption {
 }
 
 /**
- * Dynamic source for a choice field's options — the declarative replacement
- * for script-populated lists. `remote` fetches a URL returning an array;
+ * Dynamic source for a choice field's options, declared instead of scripted.
+ * `remote` fetches a URL returning an array;
  * `provider` calls a named function the HOST registers (authenticated APIs,
- * caching, tenant-aware catalogs). The engine never evaluates stored code.
+ * caching, per-account catalogs). The engine never evaluates stored code.
  */
 export type OptionsSource =
   | {
@@ -161,7 +161,7 @@ export interface BaseField {
   /**
    * Open bag for type-specific presentation props (rows, prefix, currency…)
    * and for importers to preserve source details that have no first-class
-   * member yet. Never interpreted by the engine itself.
+   * member. Never interpreted by the engine itself.
    */
   props?: Record<string, unknown>;
 }
