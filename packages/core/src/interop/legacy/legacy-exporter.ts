@@ -10,8 +10,8 @@ import type {
 
 /**
  * Exports a Mosaicoo Form schema back to the legacy components-tree dialect,
- * so definitions edited here remain consumable by the previous rendering
- * stack during the transition. The export covers everything the schema
+ * so definitions edited here remain consumable by renderers of that
+ * dialect. The export covers everything the schema
  * models; source details outside the schema (kept only in importer warnings)
  * are not resurrected.
  */
@@ -63,7 +63,7 @@ function exportNode(node: FieldNode): LegacyObject {
 function common(node: FieldNode): LegacyObject {
   const condition = node.conditional ? exportCondition(node.conditional) : null;
   // Native-only features round-trip through the dialect's `properties` bag,
-  // invisible to the previous stack but preserved on re-import.
+  // ignored by other consumers of the dialect but preserved on re-import.
   const properties: LegacyObject = {};
   if (node.conditional && 'expression' in node.conditional) {
     properties['mformShowExpression'] = node.conditional.expression;

@@ -2,17 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { FormEngine, InputField } from '@mosaicoo/form-core';
 
 /**
- * COMPONENTE EXTERNO DE EXEMPLO — vive na aplicação, não na biblioteca.
+ * Example host component: it lives in the application, not in the library.
  *
- * Demonstra que um componente rico e independente (aqui um quadro estilo
- * kanban, o mesmo papel que o @mosaicoo/kanban cumpriria) entra no Mosaicoo
- * Form apenas registrando-se: implementa o contrato `MformFieldComponent`
- * (inputs `field`/`engine`/`path`/`tick`/`mode`) e persiste seu estado como
- * valor do campo através do engine. Validação, condicionais, cálculos,
- * rascunho e submissão funcionam sem nenhuma alteração no núcleo.
+ * A self-contained component (a kanban board) becomes a form field just by
+ * being registered: it implements the `MformFieldComponent` contract (inputs
+ * `field`, `engine`, `path`, `tick` and `mode`) and stores its state as the
+ * field value through the engine. Validation, conditions, calculations and
+ * submission keep working without any change to the library.
  *
- * A configuração do quadro (colunas) vem de `field.props`, editável no
- * Inspector do Designer pela aba “Type settings (props)”.
+ * The board columns come from `field.props`, editable in the designer's
+ * Inspector under "Type settings (props)".
  */
 
 interface KanbanCard {
@@ -85,14 +84,14 @@ interface KanbanValue {
               <div class="kb-card">
                 <span>{{ card.title }}</span>
                 @if (editable()) {
-                  <button type="button" (click)="move(card, -1)" title="Mover para a esquerda">‹</button>
-                  <button type="button" (click)="move(card, 1)" title="Mover para a direita">›</button>
-                  <button type="button" (click)="remove(card)" title="Remover">✕</button>
+                  <button type="button" (click)="move(card, -1)" title="Move left">‹</button>
+                  <button type="button" (click)="move(card, 1)" title="Move right">›</button>
+                  <button type="button" (click)="remove(card)" title="Remove">✕</button>
                 }
               </div>
             }
             @if (editable()) {
-              <button type="button" class="kb-add" (click)="add(column)">+ cartão</button>
+              <button type="button" class="kb-add" (click)="add(column)">+ card</button>
             }
           </div>
         }
@@ -107,12 +106,12 @@ export class KanbanFieldComponent {
   readonly tick = input<number>(0);
   readonly mode = input<'edit' | 'readonly' | 'disabled'>('edit');
 
-  /** Colunas configuráveis via props (padrão quando ausente). */
+  /** Columns from `props.columns`, with a default board when absent. */
   readonly columns = computed<string[]>(() => {
     const configured = this.field().props?.['columns'];
     return Array.isArray(configured) && configured.length > 0
       ? configured.map(String)
-      : ['A fazer', 'Fazendo', 'Feito'];
+      : ['To do', 'Doing', 'Done'];
   });
 
   editable(): boolean {
@@ -138,7 +137,7 @@ export class KanbanFieldComponent {
 
   add(column: string): void {
     const cards = this.board().cards;
-    const title = `Cartão ${cards.length + 1}`;
+    const title = `Card ${cards.length + 1}`;
     this.write([...cards, { id: `c${cards.length + 1}-${column}`, title, column }]);
   }
 

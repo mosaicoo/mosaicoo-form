@@ -9,5 +9,5 @@ coverage/
 *.tsbuildinfo
 *.tgz
 
-# local-only runtime config (never committed)
+# Local-only configuration files (never committed)
 config.local.json

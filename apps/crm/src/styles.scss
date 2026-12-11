@@ -1,4 +1,4 @@
-/* Tema Material (M3) do HOST — o adapter não traz tema próprio. */
+/* Host Material 3 theme: the adapter ships no theme of its own. */
 @use '@angular/material' as mat;
 
 html {
@@ -20,8 +20,8 @@ body {
   color: #1d1b20;
 }
 
-/* Ponte de DS: os controles NÃO-Material (datagrid, tags, file, reference)
-   herdam o visual via tokens --mform-* mapeados para o tema M3 do host. */
+/* Controls without a Material counterpart (data grid, tags, file, reference)
+   follow the host theme through --mform-* tokens mapped to the M3 system. */
 :root {
   --mform-font: Roboto, 'Segoe UI', sans-serif;
   --mform-primary: var(--mat-sys-primary, #65558f);

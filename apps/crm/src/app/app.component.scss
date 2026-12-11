@@ -1,6 +1,6 @@
 :host { display: block; min-height: 100vh; }
 
-.topo {
+.topbar {
   background: var(--mat-sys-surface-container, #f3edf7);
   border-bottom: 1px solid var(--mat-sys-outline-variant, #cac4d0);
   padding: 14px 28px 0;
@@ -29,7 +29,7 @@
       align-items: center;
       gap: 8px;
 
-      &.ativa {
+      &.active {
         color: var(--mat-sys-primary, #65558f);
         font-weight: 600;
         border-bottom-color: var(--mat-sys-primary, #65558f);
@@ -47,7 +47,7 @@
 
 main { padding: 24px 28px; max-width: 1080px; margin: 0 auto; }
 
-.barra {
+.toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -55,10 +55,10 @@ main { padding: 24px 28px; max-width: 1080px; margin: 0 auto; }
 
   h2 { margin: 0; font-size: 17px; }
 
-  .acoes { display: flex; gap: 8px; }
+  .actions { display: flex; gap: 8px; }
 }
 
-button.pri, button.sec {
+button.primary, button.secondary {
   font: inherit;
   font-size: 13px;
   padding: 8px 16px;
@@ -66,19 +66,19 @@ button.pri, button.sec {
   cursor: pointer;
 }
 
-button.pri {
+button.primary {
   background: var(--mat-sys-primary, #65558f);
   color: var(--mat-sys-on-primary, #fff);
   border: none;
 }
 
-button.sec {
+button.secondary {
   background: none;
   border: 1px solid var(--mat-sys-outline, #79747e);
   color: var(--mat-sys-primary, #65558f);
 }
 
-.aviso { color: var(--mat-sys-primary, #65558f); font-size: 13px; }
+.notice { color: var(--mat-sys-primary, #65558f); font-size: 13px; }
 
 table {
   width: 100%;
@@ -99,9 +99,9 @@ table {
 
   td { padding: 11px 14px; font-size: 14px; border-bottom: 1px solid var(--mat-sys-surface-container, #f3edf7); }
 
-  .vazio { color: var(--mat-sys-on-surface-variant, #49454f); text-align: center; padding: 28px; }
+  .empty { color: var(--mat-sys-on-surface-variant, #49454f); text-align: center; padding: 28px; }
 
-  .linha-acoes button {
+  .row-actions button {
     border: none;
     background: none;
     cursor: pointer;
@@ -110,7 +110,7 @@ table {
   }
 }
 
-.cartao {
+.card {
   background: #fff;
   border: 1px solid var(--mat-sys-outline-variant, #cac4d0);
   border-radius: 16px;

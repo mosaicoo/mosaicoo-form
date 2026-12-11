@@ -1,4 +1,4 @@
-/* Playground chrome (a lib fica por conta do form-theme + tokens). */
+/* Playground chrome only; the forms are styled by the library theme and tokens. */
 * { box-sizing: border-box; }
 
 html, body { height: 100%; }
@@ -11,9 +11,8 @@ body {
 }
 
 /*
- * Demonstração da ponte de Design System do host:
- * a classe .host-theme sobrescreve os tokens --mform-* e o form
- * adota o visual "do produto" sem nenhuma mudança na lib.
+ * Host theme example: the .host-theme class overrides the --mform-* tokens
+ * and the form adopts the host's look without any change to the library.
  */
 .host-theme {
   --mform-font: Georgia, 'Times New Roman', serif;

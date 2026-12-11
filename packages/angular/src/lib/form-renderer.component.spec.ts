@@ -195,7 +195,7 @@ describe('FormRendererComponent', () => {
     const fixture = TestBed.createComponent(FormRendererComponent);
     fixture.componentRef.setInput('schema', asyncSchema);
     fixture.componentRef.setInput('validators', {
-      unique: async (value: unknown) => value !== 'taken' || 'Já em uso',
+      unique: async (value: unknown) => value !== 'taken' || 'Already in use',
     });
     fixture.componentRef.setInput('submitHandler', handler);
     fixture.detectChanges();
@@ -206,10 +206,10 @@ describe('FormRendererComponent', () => {
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
     await settle(fixture);
     await settle(fixture);
-    expect(fixture.nativeElement.querySelector('.mform-summary')?.textContent).toContain('Já em uso');
+    expect(fixture.nativeElement.querySelector('.mform-summary')?.textContent).toContain('Already in use');
     expect(handler).not.toHaveBeenCalled();
 
-    engine.setValue('code', 'livre');
+    engine.setValue('code', 'free');
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
     await settle(fixture);
     await settle(fixture);
@@ -278,14 +278,14 @@ describe('FormRendererComponent', () => {
     const money: FormSchema = {
       version: 1,
       fields: [{
-        kind: 'input', key: 'valor', type: 'currency', label: 'Valor', dataType: 'number',
+        kind: 'input', key: 'amount', type: 'currency', label: 'Amount', dataType: 'number',
         format: { number: { locale: 'pt-BR', style: 'currency', currency: 'BRL' } },
         defaultValue: 1234.5,
       }],
     };
     const fixture = create(money);
     await settle(fixture);
-    const input = fixture.nativeElement.querySelector('input#mform-valor') as HTMLInputElement;
+    const input = fixture.nativeElement.querySelector('input#mform-amount') as HTMLInputElement;
     expect(input.type).toBe('text'); // a number input would reject "R$"
     expect(input.value).toContain('1.234,50');
 
@@ -296,7 +296,7 @@ describe('FormRendererComponent', () => {
     input.value = '9.876,54';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await settle(fixture);
-    expect(fixture.componentInstance.engine()?.getValue('valor')).toBe(9876.54);
+    expect(fixture.componentInstance.engine()?.getValue('amount')).toBe(9876.54);
 
     input.dispatchEvent(new Event('blur'));
     await settle(fixture);
@@ -341,8 +341,8 @@ describe('FormRendererComponent', () => {
         {
           kind: 'container', key: 'p1', type: 'panel', dataScope: 'inherit', label: 'Um',
           children: [{
-            kind: 'input', key: 'codigo', type: 'text', label: 'Código', dataType: 'string',
-            validators: [{ type: 'custom', name: 'unico' }],
+            kind: 'input', key: 'code', type: 'text', label: 'Code', dataType: 'string',
+            validators: [{ type: 'custom', name: 'unique' }],
           }],
         },
         {
@@ -354,19 +354,19 @@ describe('FormRendererComponent', () => {
     const fixture = TestBed.createComponent(FormRendererComponent);
     fixture.componentRef.setInput('schema', wizard);
     fixture.componentRef.setInput('validators', {
-      unico: async (value: unknown) => value !== 'ocupado' || 'Código em uso',
+      unique: async (value: unknown) => value !== 'taken' || 'Code in use',
     });
     fixture.detectChanges();
     await settle(fixture);
 
     const engine = fixture.componentInstance.engine()!;
-    engine.setValue('codigo', 'ocupado');
+    engine.setValue('code', 'taken');
     await fixture.componentInstance.nextStep();
     await settle(fixture);
     expect(fixture.componentInstance.currentStep()).toBe(0);
-    expect(fixture.nativeElement.querySelector('.mform-summary')?.textContent).toContain('Código em uso');
+    expect(fixture.nativeElement.querySelector('.mform-summary')?.textContent).toContain('Code in use');
 
-    engine.setValue('codigo', 'livre');
+    engine.setValue('code', 'free');
     await fixture.componentInstance.nextStep();
     await settle(fixture);
     expect(fixture.componentInstance.currentStep()).toBe(1);

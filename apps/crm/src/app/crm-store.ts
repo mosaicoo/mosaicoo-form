@@ -3,10 +3,9 @@ import type { FormSchema, SchemaStore } from '@mosaicoo/form-core';
 import { migrateSchema } from '@mosaicoo/form-core';
 
 /**
- * Persistência do HOST (localStorage) — demonstra que a biblioteca não impõe
- * armazenamento: registros, rascunhos e definições de formulário são
- * responsabilidade da aplicação. `LocalSchemaStore` implementa o contrato
- * `SchemaStore` do core.
+ * Host persistence in localStorage. The library imposes no storage: records,
+ * drafts and customized form definitions belong to the application. This
+ * store also implements the core `SchemaStore` contract.
  */
 
 export interface CrmRecord {
@@ -16,7 +15,7 @@ export interface CrmRecord {
 
 @Injectable({ providedIn: 'root' })
 export class CrmStore implements SchemaStore {
-  // -- registros ------------------------------------------------------------
+  // -- records --------------------------------------------------------------
 
   records(entity: string): CrmRecord[] {
     return this.read<CrmRecord[]>(`crm-data-${entity}`) ?? [];
@@ -34,7 +33,7 @@ export class CrmStore implements SchemaStore {
     this.write(`crm-data-${entity}`, this.records(entity).filter((r) => r.id !== id));
   }
 
-  // -- rascunhos ------------------------------------------------------------
+  // -- drafts ---------------------------------------------------------------
 
   saveDraft(entity: string, data: Record<string, unknown>): void {
     this.write(`crm-draft-${entity}`, data);
@@ -52,11 +51,11 @@ export class CrmStore implements SchemaStore {
     return localStorage.getItem(`crm-draft-${entity}`) !== null;
   }
 
-  // -- SchemaStore (definições customizadas via Designer) -------------------
+  // -- SchemaStore (definitions customized in the designer) ----------------
 
   async load(id: string): Promise<FormSchema> {
     const stored = this.read<FormSchema>(`crm-schema-${id}`);
-    if (!stored) throw new Error(`schema ${id} não customizado`);
+    if (!stored) throw new Error(`schema ${id} has not been customized`);
     return migrateSchema(stored).schema;
   }
 
@@ -64,7 +63,7 @@ export class CrmStore implements SchemaStore {
     this.write(`crm-schema-${id}`, schema);
   }
 
-  /** Versão customizada, se existir (senão o host usa o schema padrão). */
+  /** Customized definition, if any; otherwise the default schema applies. */
   customSchema(id: string): FormSchema | null {
     const stored = this.read<FormSchema>(`crm-schema-${id}`);
     return stored ? migrateSchema(stored).schema : null;
@@ -74,7 +73,7 @@ export class CrmStore implements SchemaStore {
     localStorage.removeItem(`crm-schema-${id}`);
   }
 
-  // -- internos -------------------------------------------------------------
+  // -- internals ------------------------------------------------------------
 
   private read<T>(key: string): T | null {
     try {

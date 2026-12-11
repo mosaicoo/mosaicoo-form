@@ -53,8 +53,8 @@ describe('schema edit operations', () => {
   });
 
   it('never lets a patch change the node kind', () => {
-    const próx = updateNode(base, [0], { kind: 'container' } as never);
-    expect(próx.fields[0]!.kind).toBe('input');
+    const next = updateNode(base, [0], { kind: 'container' } as never);
+    expect(next.fields[0]!.kind).toBe('input');
   });
 
   it('moves nodes across parents (post-removal addressing)', () => {
@@ -68,7 +68,7 @@ describe('schema edit operations', () => {
     expect(next.fields.map((f) => f.key)).toEqual(['name', 'panel', 'panel-2']);
     const copy = next.fields[2] as ContainerField;
     expect(copy.children.map((c) => c.key)).toEqual(['a-2', 'b-2']);
-    // fonte intacta
+    // source untouched
     expect((next.fields[1] as ContainerField).children.map((c) => c.key)).toEqual(['a', 'b']);
   });
 

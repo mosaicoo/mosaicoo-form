@@ -11,7 +11,10 @@ import type {
   SubmitResult,
 } from '@mosaicoo/form-core';
 
-/** Exemplo local para uso sem API (exercita os principais tipos de campo). */
+/**
+ * Definition in the components-tree dialect, converted at render time by the
+ * `legacy` importer. Exercises the most common field types.
+ */
 const EXAMPLE_FORM = {
   display: 'form',
   components: [
@@ -22,13 +25,13 @@ const EXAMPLE_FORM = {
         {
           width: 6,
           components: [
-            { type: 'textfield', key: 'name', label: 'Nome', input: true, validate: { required: true, minLength: 3 } },
+            { type: 'textfield', key: 'name', label: 'Name', input: true, validate: { required: true, minLength: 3 } },
           ],
         },
         {
           width: 6,
           components: [
-            { type: 'email', key: 'email', label: 'E-mail', input: true, validate: { required: true } },
+            { type: 'email', key: 'email', label: 'Email', input: true, validate: { required: true } },
           ],
         },
       ],
@@ -36,14 +39,14 @@ const EXAMPLE_FORM = {
     {
       type: 'select',
       key: 'plan',
-      label: 'Plano',
+      label: 'Plan',
       input: true,
-      data: { values: [{ label: 'Básico', value: 'basic' }, { label: 'Pro', value: 'pro' }] },
+      data: { values: [{ label: 'Basic', value: 'basic' }, { label: 'Pro', value: 'pro' }] },
     },
     {
       type: 'textfield',
       key: 'proCode',
-      label: 'Código Pro',
+      label: 'Pro code',
       input: true,
       validate: { required: true },
       conditional: { show: true, when: 'plan', eq: 'pro' },
@@ -51,76 +54,76 @@ const EXAMPLE_FORM = {
     {
       type: 'datagrid',
       key: 'phones',
-      label: 'Telefones',
+      label: 'Phones',
       input: true,
       components: [
-        { type: 'textfield', key: 'label', label: 'Identificação', input: true },
-        { type: 'phoneNumber', key: 'number', label: 'Número', input: true, validate: { required: true } },
+        { type: 'textfield', key: 'label', label: 'Label', input: true },
+        { type: 'phoneNumber', key: 'number', label: 'Number', input: true, validate: { required: true } },
       ],
     },
-    { type: 'tags', key: 'interesses', label: 'Interesses (componente custom do host)', input: true },
-    { type: 'checkbox', key: 'terms', label: 'Aceito os termos', input: true, validate: { required: true } },
-    { type: 'button', key: 'submit', label: 'Enviar', action: 'submit', input: true },
+    { type: 'tags', key: 'interests', label: 'Interests (custom host component)', input: true },
+    { type: 'checkbox', key: 'terms', label: 'I accept the terms', input: true, validate: { required: true } },
+    { type: 'button', key: 'submit', label: 'Submit', action: 'submit', input: true },
   ],
 };
 
-/** Exemplo em modo wizard: 3 passos com validação por passo. */
+/** Wizard mode: three steps, each validated before moving on. */
 const EXAMPLE_WIZARD = {
   display: 'wizard',
   components: [
     {
       type: 'panel',
-      key: 'identificacao',
-      title: 'Identificação',
+      key: 'identification',
+      title: 'Identification',
       components: [
-        { type: 'textfield', key: 'nome', label: 'Nome completo', input: true, validate: { required: true, minLength: 3 } },
-        { type: 'email', key: 'email', label: 'E-mail', input: true, validate: { required: true } },
+        { type: 'textfield', key: 'fullName', label: 'Full name', input: true, validate: { required: true, minLength: 3 } },
+        { type: 'email', key: 'email', label: 'Email', input: true, validate: { required: true } },
       ],
     },
     {
       type: 'panel',
-      key: 'endereco',
-      title: 'Endereço',
+      key: 'address',
+      title: 'Address',
       components: [
-        { type: 'textfield', key: 'cidade', label: 'Cidade', input: true, validate: { required: true } },
-        { type: 'textfield', key: 'uf', label: 'UF', input: true, validate: { required: true, maxLength: 2 } },
+        { type: 'textfield', key: 'city', label: 'City', input: true, validate: { required: true } },
+        { type: 'textfield', key: 'state', label: 'State', input: true, validate: { required: true, maxLength: 2 } },
       ],
     },
     {
       type: 'panel',
-      key: 'confirmacao',
-      title: 'Confirmação',
+      key: 'confirmation',
+      title: 'Confirmation',
       components: [
-        { type: 'textarea', key: 'observacoes', label: 'Observações', input: true },
-        { type: 'checkbox', key: 'confirmo', label: 'Confirmo os dados', input: true, validate: { required: true } },
+        { type: 'textarea', key: 'notes', label: 'Notes', input: true },
+        { type: 'checkbox', key: 'confirmed', label: 'I confirm the information above', input: true, validate: { required: true } },
       ],
     },
   ],
 };
 
 /**
- * Exemplo "CRM": prova dos recursos profissionais — máscara, referência com
- * autocomplete, cálculos em datagrid, condição por expressão e validação
- * assíncrona. Schema NATIVO (não passa pelo importador).
+ * Native schema (no importer involved) showing input masks, a reference field
+ * with autocomplete, calculations inside a data grid, an expression-based
+ * condition and asynchronous validation.
  */
-const EXAMPLE_CRM = {
+const EXAMPLE_PROPOSAL = {
   version: 1,
   settings: { clearOnHide: true },
   fields: [
     {
-      kind: 'container', key: 'proposta', type: 'panel', dataScope: 'inherit', label: 'Proposta',
+      kind: 'container', key: 'proposal', type: 'panel', dataScope: 'inherit', label: 'Proposal',
       children: [
         {
           kind: 'container', key: 'cols', type: 'columns', dataScope: 'inherit',
           children: [
             {
-              kind: 'input', key: 'cliente', type: 'text', label: 'Cliente', dataType: 'string',
+              kind: 'input', key: 'customer', type: 'text', label: 'Customer', dataType: 'string',
               validators: [{ type: 'required' }],
             },
             {
-              kind: 'input', key: 'cpf', type: 'text', label: 'CPF', dataType: 'string',
-              format: { mask: '000.000.000-00' },
-              validators: [{ type: 'required' }, { type: 'minLength', value: 11 }],
+              kind: 'input', key: 'taxId', type: 'text', label: 'Tax ID', dataType: 'string',
+              format: { mask: '000-00-0000' },
+              validators: [{ type: 'required' }, { type: 'minLength', value: 9 }],
             },
           ],
           columns: [
@@ -129,141 +132,142 @@ const EXAMPLE_CRM = {
           ],
         },
         {
-          kind: 'input', key: 'codigo', type: 'text', label: 'Código da proposta', dataType: 'string',
-          description: 'Validado no servidor (assíncrono) — "PROP-1" já existe',
-          validators: [{ type: 'required' }, { type: 'custom', name: 'codigoDisponivel' }],
+          kind: 'input', key: 'code', type: 'text', label: 'Proposal code', dataType: 'string',
+          description: 'Validated asynchronously: "PROP-1" is already taken',
+          validators: [{ type: 'required' }, { type: 'custom', name: 'codeAvailable' }],
         },
         {
-          kind: 'input', key: 'imovel', type: 'reference', label: 'Imóvel', dataType: 'string',
-          placeholder: 'Busque pelo nome…',
-          optionsSource: { type: 'provider', name: 'imoveis' },
+          kind: 'input', key: 'property', type: 'reference', label: 'Property', dataType: 'string',
+          placeholder: 'Search by name…',
+          optionsSource: { type: 'provider', name: 'properties' },
           validators: [{ type: 'required' }],
         },
       ],
     },
     {
-      kind: 'container', key: 'itens', type: 'datagrid', dataScope: 'array', label: 'Itens',
+      kind: 'container', key: 'items', type: 'datagrid', dataScope: 'array', label: 'Items',
       children: [
-        { kind: 'input', key: 'descricao', type: 'text', label: 'Descrição', dataType: 'string' },
-        { kind: 'input', key: 'qtd', type: 'number', label: 'Qtd', dataType: 'number', defaultValue: 1 },
-        { kind: 'input', key: 'valor', type: 'currency', label: 'Valor', dataType: 'number' },
+        { kind: 'input', key: 'description', type: 'text', label: 'Description', dataType: 'string' },
+        { kind: 'input', key: 'qty', type: 'number', label: 'Qty', dataType: 'number', defaultValue: 1 },
+        { kind: 'input', key: 'price', type: 'currency', label: 'Price', dataType: 'number' },
         {
           kind: 'input', key: 'subtotal', type: 'currency', label: 'Subtotal', dataType: 'number',
-          calculate: 'qtd * valor',
+          calculate: 'qty * price',
         },
       ],
     },
     {
       kind: 'input', key: 'total', type: 'currency', label: 'Total', dataType: 'number',
-      calculate: 'sum(itens.*.subtotal)',
-      props: { prefix: 'R$' },
+      calculate: 'sum(items.*.subtotal)',
+      props: { prefix: '$' },
     },
     {
-      kind: 'input', key: 'justificativa', type: 'textarea', label: 'Justificativa de desconto',
+      kind: 'input', key: 'discountReason', type: 'textarea', label: 'Discount justification',
       dataType: 'string',
-      description: 'Aparece quando o total passa de 10.000 (condição por expressão)',
+      description: 'Shown when the total exceeds 10,000 (expression condition)',
       conditional: { show: true, expression: 'total > 10000' },
       validators: [{ type: 'required' }],
     },
-    { kind: 'static', key: 'enviar', type: 'button', label: 'Enviar proposta', props: { action: 'submit' } },
+    { kind: 'static', key: 'send', type: 'button', label: 'Send proposal', props: { action: 'submit' } },
   ],
 } as const;
 
 /**
- * Exemplo “Extensões”: componente externo (kanban) como campo, multi-seleção,
- * galeria de imagens e condicional resolvida por LINHA dentro do datagrid.
+ * Extensions: a host component (a kanban board) used as a field, multi-value
+ * select, an image gallery, locale-aware numbers and a condition resolved per
+ * ROW inside a data grid.
  */
-const EXAMPLE_EXTENSOES = {
+const EXAMPLE_EXTENSIONS = {
   version: 1,
   fields: [
     {
-      kind: 'input', key: 'quadro', type: 'kanban', label: 'Planejamento (componente do host)',
+      kind: 'input', key: 'board', type: 'kanban', label: 'Planning (host component)',
       dataType: 'object',
-      description: 'Componente externo registrado pela aplicação — a lib não o conhece',
-      props: { columns: ['Backlog', 'Em curso', 'Concluído'] },
+      description: 'Registered by the application; the library does not know this type',
+      props: { columns: ['Backlog', 'In progress', 'Done'] },
     },
     {
-      kind: 'input', key: 'canais', type: 'select', label: 'Canais de contato', dataType: 'array',
+      kind: 'input', key: 'channels', type: 'select', label: 'Contact channels', dataType: 'array',
       multiple: true,
-      description: 'Segure Ctrl/Cmd para escolher vários',
+      description: 'Hold Ctrl/Cmd to pick several',
       options: [
-        { label: 'E-mail', value: 'email' },
-        { label: 'Telefone', value: 'telefone' },
-        { label: 'WhatsApp', value: 'whatsapp' },
-        { label: 'Presencial', value: 'presencial' },
+        { label: 'Email', value: 'email' },
+        { label: 'Phone', value: 'phone' },
+        { label: 'Chat', value: 'chat' },
+        { label: 'In person', value: 'in-person' },
       ],
       validators: [{ type: 'minLength', value: 1 }],
     },
     {
-      kind: 'input', key: 'galeria', type: 'image', label: 'Galeria (thumbnails)',
+      kind: 'input', key: 'gallery', type: 'image', label: 'Gallery (thumbnails)',
       dataType: 'array',
       files: { accept: 'image/*', maxSize: 2 * 1024 * 1024 },
-      description: 'Miniaturas com remoção; até 2 MB por arquivo',
+      description: 'Thumbnails with removal; up to 2 MB per file',
       validators: [{ type: 'maxLength', value: 4 }],
     },
     {
-      kind: 'container', key: 'financeiro', type: 'accordion', dataScope: 'inherit',
+      kind: 'container', key: 'finance', type: 'accordion', dataScope: 'inherit',
       children: [
         {
-          kind: 'container', key: 'sec-valores', type: 'panel', dataScope: 'inherit',
-          label: 'Valores (moeda por locale)',
+          kind: 'container', key: 'sec-amounts', type: 'panel', dataScope: 'inherit',
+          label: 'Amounts (locale-aware)',
           children: [
             {
-              kind: 'input', key: 'orcamento', type: 'currency', label: 'Orçamento', dataType: 'number',
+              kind: 'input', key: 'budget', type: 'currency', label: 'Budget (pt-BR, BRL)', dataType: 'number',
               format: { number: { locale: 'pt-BR', style: 'currency', currency: 'BRL' } },
-              description: 'Formata ao sair do campo; o dado salvo é o número puro',
+              description: 'Formatted when the field loses focus; the stored value is a plain number',
               defaultValue: 1234.5,
             },
             {
-              kind: 'input', key: 'desconto', type: 'number', label: 'Desconto', dataType: 'number',
-              format: { number: { locale: 'pt-BR', style: 'percent' } },
+              kind: 'input', key: 'discount', type: 'number', label: 'Discount', dataType: 'number',
+              format: { number: { locale: 'en-US', style: 'percent' } },
               defaultValue: 0.15,
             },
           ],
         },
         {
-          kind: 'container', key: 'sec-obs', type: 'panel', dataScope: 'inherit',
-          label: 'Observações',
+          kind: 'container', key: 'sec-notes', type: 'panel', dataScope: 'inherit',
+          label: 'Notes',
           children: [
-            { kind: 'input', key: 'obs', type: 'textarea', label: 'Notas', dataType: 'string' },
+            { kind: 'input', key: 'notes', type: 'textarea', label: 'Notes', dataType: 'string' },
           ],
         },
       ],
     },
     {
-      kind: 'container', key: 'tarefas', type: 'datagrid', dataScope: 'array', label: 'Tarefas',
+      kind: 'container', key: 'tasks', type: 'datagrid', dataScope: 'array', label: 'Tasks',
       children: [
-        { kind: 'input', key: 'titulo', type: 'text', label: 'Título', dataType: 'string' },
+        { kind: 'input', key: 'title', type: 'text', label: 'Title', dataType: 'string' },
         {
-          kind: 'input', key: 'prioridade', type: 'select', label: 'Prioridade', dataType: 'string',
+          kind: 'input', key: 'priority', type: 'select', label: 'Priority', dataType: 'string',
           options: [
             { label: 'Normal', value: 'normal' },
-            { label: 'Urgente', value: 'urgente' },
+            { label: 'Urgent', value: 'urgent' },
           ],
           defaultValue: 'normal',
         },
         {
-          kind: 'input', key: 'justificativa', type: 'text', label: 'Por que é urgente?',
+          kind: 'input', key: 'reason', type: 'text', label: 'Why is it urgent?',
           dataType: 'string',
-          conditional: { show: true, expression: "prioridade == 'urgente'" },
+          conditional: { show: true, expression: "priority == 'urgent'" },
           validators: [{ type: 'required' }],
         },
       ],
     },
-    { kind: 'static', key: 'enviar', type: 'button', label: 'Enviar', props: { action: 'submit' } },
+    { kind: 'static', key: 'send', type: 'button', label: 'Submit', props: { action: 'submit' } },
   ],
 } as const;
 
-/** Mensagens de validação em PT-BR — demonstração do MessageResolver do host. */
-const MENSAGENS_PT_BR: Record<string, string> = {
-  required: '{{label}} é obrigatório',
-  minLength: '{{label}} deve ter pelo menos {{value}} caracteres',
-  maxLength: '{{label}} deve ter no máximo {{value}} caracteres',
-  pattern: '{{label}} não está no formato esperado',
-  min: '{{label}} deve ser {{value}} ou maior',
-  max: '{{label}} deve ser {{value}} ou menor',
-  email: '{{label}} deve ser um e-mail válido',
-  custom: '{{label}} é inválido',
+/** Host-defined validation messages, plugged in through the MessageResolver contract. */
+const CUSTOM_MESSAGES: Record<string, string> = {
+  required: 'Please fill in {{label}}',
+  minLength: '{{label}} needs at least {{value}} characters',
+  maxLength: '{{label}} accepts at most {{value}} characters',
+  pattern: '{{label}} does not match the expected format',
+  min: '{{label}} must be {{value}} or more',
+  max: '{{label}} must be {{value}} or less',
+  email: '{{label}} must be a valid email address',
+  custom: '{{label}} is not valid',
 };
 
 @Component({
@@ -275,15 +279,15 @@ const MENSAGENS_PT_BR: Record<string, string> = {
     <div class="shell">
       <aside class="sidebar">
         <h1>Mosaicoo Form</h1>
-        <p class="tagline">Playground do renderer</p>
+        <p class="tagline">Renderer and designer playground</p>
 
-        <button type="button" class="example" (click)="selectExample()">Form de exemplo</button>
-        <button type="button" class="example" (click)="selectWizardExample()">Exemplo wizard</button>
-        <button type="button" class="example" (click)="selectCrmExample()">Exemplo CRM (avançado)</button>
-        <button type="button" class="example" (click)="selectExtensoesExample()">Exemplo extensões</button>
+        <button type="button" class="example" (click)="selectExample()">Basic form</button>
+        <button type="button" class="example" (click)="selectWizardExample()">Wizard</button>
+        <button type="button" class="example" (click)="selectProposalExample()">Proposal (advanced)</button>
+        <button type="button" class="example" (click)="selectExtensionsExample()">Extensions</button>
         <label class="theme-toggle">
           <input type="checkbox" [checked]="hostTheme()" (change)="hostTheme.set(!hostTheme())" />
-          Tema do host (ponte de DS)
+          Host theme (token override)
         </label>
       </aside>
 
@@ -293,14 +297,14 @@ const MENSAGENS_PT_BR: Record<string, string> = {
             <div class="card-head">
               <h2>{{ title() }}</h2>
               <button type="button" class="mode-toggle" (click)="toggleDesign()">
-                {{ designing() ? '▶ Renderizar' : '✏ Design' }}
+                {{ designing() ? '▶ Render' : '✏ Design' }}
               </button>
             </div>
             @if (designing()) {
               <mform-designer
                 [schema]="editedSchema()"
                 [source]="editedSchema() ? null : source()"
-                [extraCatalog]="paletteDoHost"
+                [extraCatalog]="hostPalette"
                 (schemaChanged)="editedSchema.set($event)"
               />
             } @else {
@@ -308,9 +312,8 @@ const MENSAGENS_PT_BR: Record<string, string> = {
                 [schema]="editedSchema()"
                 [source]="editedSchema() ? null : source()"
                 [optionsProviders]="optionsProviders"
-                [validators]="validadores"
-                [messages]="mensagensPtBr"
-                [labels]="{ previous: 'Anterior', next: 'Próximo', submit: 'Enviar', summary: '{{count}} campo(s) precisam de atenção:' }"
+                [validators]="hostValidators"
+                [messages]="customMessages"
                 (submitted)="onSubmitted($event)"
                 (valueChanged)="lastData.set($event)"
               />
@@ -318,31 +321,31 @@ const MENSAGENS_PT_BR: Record<string, string> = {
           </div>
           @if (!designing()) {
             <div class="card output">
-              <h3>Dados</h3>
+              <h3>Data</h3>
               <pre>{{ lastData() | json }}</pre>
               @if (lastResult(); as result) {
-                <h3>Último submit</h3>
+                <h3>Last submit</h3>
                 <p [class.ok]="result.ok" [class.error]="!result.ok">
-                  {{ result.ok ? 'válido ✓' : result.errors.length + ' erro(s)' }}
+                  {{ result.ok ? 'valid ✓' : result.errors.length + ' error(s)' }}
                 </p>
               }
             </div>
           }
         } @else {
-          <p class="hint">Selecione um formulário ao lado.</p>
+          <p class="hint">Pick an example on the left.</p>
         }
       </main>
     </div>
   `,
 })
 export class AppComponent implements OnInit {
-  readonly title = signal('Form de exemplo');
+  readonly title = signal('Basic form');
   readonly source = signal<unknown>(null);
   readonly lastData = signal<Record<string, unknown>>({});
   readonly lastResult = signal<SubmitResult | null>(null);
   readonly hostTheme = signal(false);
   readonly designing = signal(false);
-  /** Schema produzido no Designer; ao renderizar, prevalece sobre a origem. */
+  /** Schema produced in the designer; when set, it is rendered instead of the source. */
   readonly editedSchema = signal<FormSchema | null>(null);
 
   toggleDesign(): void {
@@ -354,48 +357,40 @@ export class AppComponent implements OnInit {
   }
 
   selectExample(): void {
-    this.title.set('Form de exemplo');
-    this.resetView();
-    this.source.set(EXAMPLE_FORM);
+    this.show('Basic form', EXAMPLE_FORM);
   }
 
   selectWizardExample(): void {
-    this.title.set('Exemplo wizard');
-    this.resetView();
-    this.source.set(EXAMPLE_WIZARD);
+    this.show('Wizard', EXAMPLE_WIZARD);
   }
 
-  selectCrmExample(): void {
-    this.title.set('Exemplo CRM');
-    this.resetView();
-    this.source.set(EXAMPLE_CRM);
+  selectProposalExample(): void {
+    this.show('Proposal', EXAMPLE_PROPOSAL);
   }
 
-  selectExtensoesExample(): void {
-    this.title.set('Exemplo extensões');
-    this.resetView();
-    this.source.set(EXAMPLE_EXTENSOES);
+  selectExtensionsExample(): void {
+    this.show('Extensions', EXAMPLE_EXTENSIONS);
   }
 
   /**
-   * Palette do HOST: os tipos custom registrados por DI também podem ser
-   * oferecidos no Designer via `extraCatalog` — a lib não os conhece.
+   * Host palette: custom types registered through dependency injection can
+   * also be offered in the designer through `extraCatalog`.
    */
-  readonly paletteDoHost: CatalogGroup[] = [
+  readonly hostPalette: CatalogGroup[] = [
     {
-      label: 'Componentes do host',
+      label: 'Host components',
       entries: [
         {
           type: 'kanban',
-          label: 'Quadro kanban',
+          label: 'Kanban board',
           icon: '▤',
           create: (schema) => ({
             kind: 'input',
-            key: generateKey(schema, 'quadro'),
+            key: generateKey(schema, 'board'),
             type: 'kanban',
-            label: 'Quadro',
+            label: 'Board',
             dataType: 'object',
-            props: { columns: ['A fazer', 'Fazendo', 'Feito'] },
+            props: { columns: ['To do', 'Doing', 'Done'] },
           }),
         },
         {
@@ -414,29 +409,38 @@ export class AppComponent implements OnInit {
     },
   ];
 
-  /** Validadores do host — o assíncrono simula checagem no servidor. */
-  readonly validadores = {
-    codigoDisponivel: async (value: unknown): Promise<boolean | string> => {
+  /** Host validators; the asynchronous one simulates a server-side check. */
+  readonly hostValidators = {
+    codeAvailable: async (value: unknown): Promise<boolean | string> => {
       await new Promise((resolve) => setTimeout(resolve, 400));
-      return String(value).toUpperCase() !== 'PROP-1' || 'Este código já está em uso';
+      return String(value).toUpperCase() !== 'PROP-1' || 'This code is already in use';
     },
   };
 
-  private resetView(): void {
-    this.lastResult.set(null);
-    this.lastData.set({});
-    this.editedSchema.set(null);
-    this.designing.set(false);
-  }
-
-  /** Localização das mensagens de validação (contrato MessageResolver). */
-  readonly mensagensPtBr: MessageResolver = (rule, field, spec) => {
+  readonly customMessages: MessageResolver = (rule, field, spec) => {
     const explicit = spec && 'message' in spec ? spec.message : undefined;
-    const template = explicit ?? MENSAGENS_PT_BR[rule.split(':')[0] ?? ''] ?? '{{label}} é inválido';
+    const template = explicit ?? CUSTOM_MESSAGES[rule.split(':')[0] ?? ''] ?? '{{label}} is not valid';
     const value = spec && 'value' in spec ? String((spec as { value: unknown }).value) : '';
     return template
       .replace(/\{\{\s*label\s*\}\}/g, field.label ?? field.key)
       .replace(/\{\{\s*value\s*\}\}/g, value);
+  };
+
+  /**
+   * The host resolves dynamic option lists. Here a local catalog is filtered
+   * by the typed text; a real application would call an authenticated API.
+   */
+  readonly optionsProviders: OptionsProviderRegistry = {
+    properties: async ({ query }) => {
+      const catalog: FieldOption[] = [
+        { label: 'Apartment 301, Aurora Building', value: 'P-001' },
+        { label: 'House 12, Lakeside Estate', value: 'P-002' },
+        { label: 'Office 1204, Harbor Tower', value: 'P-003' },
+        { label: 'Warehouse 7, Industrial Park', value: 'P-004' },
+      ];
+      const filter = (query ?? '').toLowerCase();
+      return catalog.filter((item) => item.label.toLowerCase().includes(filter));
+    },
   };
 
   onSubmitted(result: SubmitResult): void {
@@ -444,22 +448,12 @@ export class AppComponent implements OnInit {
     if (result.ok) this.lastData.set(result.data);
   }
 
-  // -- options providers ----------------------------------------------------
-  // O host resolve as listas dinâmicas (aqui, um catálogo local filtrado
-  // pelo texto digitado; numa aplicação real, uma chamada autenticada).
-
-  readonly optionsProviders: OptionsProviderRegistry = {
-    // Autocomplete do campo `reference` do exemplo CRM (catálogo local).
-    imoveis: async ({ query }) => {
-      const catalogo: FieldOption[] = [
-        { label: 'Apto 301 — Ed. Aurora, Boa Viagem', value: 'IMV-001' },
-        { label: 'Casa 12 — Cond. Alphaville', value: 'IMV-002' },
-        { label: 'Sala 1204 — Empresarial Moura', value: 'IMV-003' },
-        { label: 'Galpão 7 — Distrito Industrial', value: 'IMV-004' },
-      ];
-      const filtro = (query ?? '').toLowerCase();
-      return catalogo.filter((item) => item.label.toLowerCase().includes(filtro));
-    },
-  };
-
+  private show(title: string, source: unknown): void {
+    this.title.set(title);
+    this.lastResult.set(null);
+    this.lastData.set({});
+    this.editedSchema.set(null);
+    this.designing.set(false);
+    this.source.set(source);
+  }
 }
