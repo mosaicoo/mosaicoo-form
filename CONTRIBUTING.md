@@ -53,7 +53,7 @@ npm test
 | `npm run test:core` | Core tests only |
 | `npm run test:angular` | Angular tests only |
 | `npm run playground` | Serves the playground on port 4400 |
-| `npm run crm` | Serves the CRM example on port 4500 |
+| `npm run crm` | Serves the CRM example on port 4401 |
 | `npm run health-gate` | Packs both packages and validates the tarballs (run after `npm run build`) |
 
 ## Development guidelines

@@ -115,7 +115,7 @@ packages/
     material/      secondary entry point: @mosaicoo/form-angular/material
 apps/
   playground/    interactive examples, renderer and designer (port 4400)
-  crm/           example application built only on the public API (port 4500)
+  crm/           example application built only on the public API (port 4401)
 scripts/
   health-gate.mjs  packs the real tarballs and validates them before a release
 docs/
@@ -129,7 +129,7 @@ npm ci
 npm run build        # core (tsc), then the Angular package and its entry points
 npm test             # core (Vitest) and Angular unit tests
 npm run playground   # http://localhost:4400
-npm run crm          # http://localhost:4500
+npm run crm          # http://localhost:4401
 npm run health-gate  # packs both tarballs and validates them
 ```
 
