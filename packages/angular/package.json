@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@mosaicoo/form-core": "^0.10.1",
-    "tslib": "^2.3.0"
+    "tslib": "^2.9.1"
   },
   "sideEffects": false,
   "engines": {
